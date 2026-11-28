@@ -857,7 +857,95 @@
         color: #555;
     }
 
-    </style>
+    
+        /* --- MARCADOR DE PARÁGRAFO ONDE PAREI --- */
+        .modo-marcador-leitura .ql-editor p:not(.bloco-imagens-ia),
+        .modo-marcador-leitura .ql-editor li,
+        .modo-marcador-leitura .ql-editor h1,
+        .modo-marcador-leitura .ql-editor h2,
+        .modo-marcador-leitura .ql-editor h3,
+        .modo-marcador-leitura .ql-editor h4,
+        .modo-marcador-leitura .ql-editor blockquote {
+            cursor: pointer !important;
+            border-radius: 6px;
+            transition: background 0.15s ease, box-shadow 0.15s ease;
+        }
+        .modo-marcador-leitura .ql-editor p:not(.bloco-imagens-ia):hover,
+        .modo-marcador-leitura .ql-editor li:hover,
+        .modo-marcador-leitura .ql-editor h1:hover,
+        .modo-marcador-leitura .ql-editor h2:hover,
+        .modo-marcador-leitura .ql-editor h3:hover,
+        .modo-marcador-leitura .ql-editor h4:hover,
+        .modo-marcador-leitura .ql-editor blockquote:hover {
+            background: rgba(250, 204, 21, 0.22) !important;
+            box-shadow: inset -4px 0 0 #eab308;
+        }
+        .paragrafo-marcado-leitura {
+            background: rgba(250, 204, 21, 0.16) !important;
+            border-right: 4px solid #eab308 !important;
+            border-radius: 6px;
+            padding-right: 10px !important;
+            scroll-margin-top: 90px;
+            transition: background 0.25s ease;
+        }
+        .marcador-banner-selecao {
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 8px 16px;
+            background: #fef9c3;
+            border-bottom: 1px solid #fde047;
+            color: #854d0e;
+            font-size: 13px;
+            font-weight: 600;
+            flex-shrink: 0;
+        }
+        .marcador-banner-selecao.ativo {
+            display: flex;
+        }
+        .marcador-banner-selecao button {
+            background: #ffffff;
+            border: 1px solid #eab308;
+            color: #854d0e;
+            border-radius: 6px;
+            padding: 4px 10px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        #readingBookmarkPin {
+            position: fixed;
+            display: none;
+            align-items: center;
+            gap: 6px;
+            z-index: 10050;
+            cursor: pointer;
+            user-select: none;
+            filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.28));
+            transition: top 0.08s ease-out, transform 0.15s ease;
+        }
+        #readingBookmarkPin:hover {
+            transform: translateX(-2px) scale(1.03);
+        }
+        #readingBookmarkPin .bookmark-label {
+            background: #fef08a;
+            color: #713f12;
+            border: 1px solid #eab308;
+            border-radius: 999px;
+            padding: 3px 9px;
+            font-size: 11px;
+            font-weight: 700;
+            white-space: nowrap;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.16);
+        }
+        #btnMarcadorLeitura.marcador-ativo {
+            background: #fef9c3;
+            color: #854d0e;
+            font-weight: 600;
+        }
+
+</style>
 
     <!-- =========================================================
          🛡️ COI SERVICE WORKER — DESATIVADO (causou o site quebrar)
@@ -974,6 +1062,9 @@
                             <button class="view-option-item" id="btnExportarPDF" onclick="window.fecharViewOptionsMenu(); window.exportarParaPDF()" title="Salvar como Arquivo PDF">
                                 <i class="fas fa-file-pdf" style="color:#d44c47;"></i> Exportar PDF
                             </button>
+                            <button class="view-option-item" id="btnMarcadorLeitura" onclick="window.fecharViewOptionsMenu(); window.alternarMarcadorLeitura()" title="Marcar ou desmarcar o parágrafo onde parou">
+                                <i class="fas fa-bookmark" style="color:#eab308;"></i> <span id="lblMarcadorLeitura">Marcar onde parei</span>
+                            </button>
                             <div class="view-option-divider"></div>
                             <button class="view-option-item danger" id="btnExcluirEstudo">
                                 <i class="fas fa-trash"></i> Excluir Estudo
@@ -984,7 +1075,20 @@
                 </div>
             </div>
             
+            <div id="marcadorBannerSelecao" class="marcador-banner-selecao">
+                <span><i class="fas fa-hand-point-left" style="margin-right:6px;"></i>Clique ou toque no parágrafo onde você parou</span>
+                <button type="button" onclick="window.cancelarModoMarcador()">Cancelar</button>
+            </div>
             <div id="viewContainer" style="flex:1; overflow:hidden; display:flex; flex-direction:column;"></div>
+        </div>
+        <div id="readingBookmarkPin" onclick="window.irParaMarcadorLeitura()" title="Ir para o parágrafo onde parei">
+            <svg width="54" height="68" viewBox="0 0 54 68" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <rect x="33" y="2" width="11" height="64" rx="5.5" fill="#FACC15" stroke="#CA8A04" stroke-width="2"/>
+                <rect x="36.5" y="45" width="4" height="15" rx="2" fill="#FEF9C3"/>
+                <path d="M34 25H13.5C11.3 25 9.5 26.8 9.5 29C9.5 31.2 11.3 33 13.5 33H22.5V34.5C20.6 34.5 19 36 19 37.8C19 39.6 20.6 41 22.5 41H24V42.2C22.4 42.2 21.2 43.4 21.2 44.9C21.2 46.4 22.4 47.6 24 47.6H34V25Z" fill="#FACC15" stroke="#CA8A04" stroke-width="2" stroke-linejoin="round"/>
+                <path d="M25 25C25 21.8 27.2 19.5 30 19.5H34V25H25Z" fill="#FACC15" stroke="#CA8A04" stroke-width="2" stroke-linejoin="round"/>
+            </svg>
+            <span class="bookmark-label" id="readingBookmarkLabel">Onde parei</span>
         </div>
     </div>
 
@@ -5655,12 +5759,422 @@
         }
     });
 
+
+    // ============================================================
+    // 🔖 MARCADOR DE PARÁGRAFO ONDE PAREI (Biblioteca <-> Cards + Firebase)
+    // ============================================================
+    let marcadorLeituraAtual = null;
+    let marcadorTipoAtual = 'texto';
+    let modoSelecaoMarcador = false;
+    let marcadorElementoAtual = null;
+    let marcadorScrollContainer = null;
+    let marcadorScrollHandler = null;
+    let marcadorClickHandler = null;
+
+    function obterBlocosMarcaveisNoEditor() {
+        const editor = document.querySelector('#viewContainer .ql-editor');
+        if (!editor) return [];
+        return Array.from(editor.querySelectorAll('p, li, h1, h2, h3, h4, blockquote')).filter(el => {
+            if (el.classList.contains('bloco-imagens-ia')) return false;
+            if (el.querySelector('img') && (el.innerText || '').trim().length < 8) return false;
+            return (el.innerText || el.textContent || '').trim().length > 0;
+        });
+    }
+
+    function normalizarTrechoMarcador(txt) {
+        return (txt || '').replace(/\s+/g, ' ').trim().slice(0, 80).toLowerCase();
+    }
+
+    function atualizarBotaoMarcadorUI() {
+        const btn = document.getElementById('btnMarcadorLeitura');
+        const lbl = document.getElementById('lblMarcadorLeitura');
+        if (!btn || !lbl) return;
+        if (marcadorLeituraAtual) {
+            btn.classList.add('marcador-ativo');
+            lbl.textContent = 'Desmarcar onde parei';
+        } else if (modoSelecaoMarcador) {
+            btn.classList.add('marcador-ativo');
+            lbl.textContent = 'Cancelar marcação';
+        } else {
+            btn.classList.remove('marcador-ativo');
+            lbl.textContent = 'Marcar onde parei';
+        }
+    }
+
+    function atualizarPosicaoPinMarcador() {
+        const pin = document.getElementById('readingBookmarkPin');
+        const label = document.getElementById('readingBookmarkLabel');
+        const modal = document.getElementById('modalView');
+        if (!pin || !modal || modal.style.display === 'none' || !marcadorLeituraAtual) {
+            if (pin) pin.style.display = 'none';
+            return;
+        }
+
+        const modalContent = modal.querySelector('.modal-content');
+        if (!modalContent) return;
+        const modalRect = modalContent.getBoundingClientRect();
+
+        // Posiciona na área livre lateral direita do visualizador (ou dentro da borda direita se tela estreita)
+        const espacoDireito = window.innerWidth - modalRect.right;
+        if (espacoDireito >= 70) {
+            pin.style.left = `${Math.round(modalRect.right + 4)}px`;
+            pin.style.right = 'auto';
+        } else {
+            pin.style.left = 'auto';
+            pin.style.right = '10px';
+        }
+
+        const minTop = Math.max(modalRect.top + 62, 16);
+        const maxTop = Math.min(modalRect.bottom - 76, window.innerHeight - 76);
+
+        if (marcadorTipoAtual === 'texto' && marcadorElementoAtual && document.body.contains(marcadorElementoAtual)) {
+            const elRect = marcadorElementoAtual.getBoundingClientRect();
+            const alvoY = elRect.top + Math.min(elRect.height * 0.25, 24) - 29;
+            if (elRect.bottom < modalRect.top + 55) {
+                pin.style.top = `${Math.round(minTop)}px`;
+                if (label) label.textContent = 'Onde parei ↑';
+            } else if (elRect.top > modalRect.bottom - 20) {
+                pin.style.top = `${Math.round(maxTop)}px`;
+                if (label) label.textContent = 'Onde parei ↓';
+            } else {
+                const clampedTop = Math.max(minTop, Math.min(maxTop, alvoY));
+                pin.style.top = `${Math.round(clampedTop)}px`;
+                if (label) label.textContent = 'Onde parei';
+            }
+            pin.style.display = 'flex';
+        } else if (marcadorTipoAtual === 'pdf' && marcadorLeituraAtual.page) {
+            pin.style.top = `${Math.round(minTop + 24)}px`;
+            if (label) label.textContent = `Onde parei • Pg ${marcadorLeituraAtual.page}`;
+            pin.style.display = 'flex';
+        } else {
+            pin.style.display = 'none';
+        }
+    }
+
+    function vincularScrollDoMarcador() {
+        desvincularScrollDoMarcador();
+        const container = document.querySelector('#viewContainer .ql-editor') || document.getElementById('pdf-wrapper');
+        if (!container) return;
+        marcadorScrollContainer = container;
+        marcadorScrollHandler = () => {
+            requestAnimationFrame(atualizarPosicaoPinMarcador);
+        };
+        container.addEventListener('scroll', marcadorScrollHandler, { passive: true });
+    }
+
+    function desvincularScrollDoMarcador() {
+        if (marcadorScrollContainer && marcadorScrollHandler) {
+            marcadorScrollContainer.removeEventListener('scroll', marcadorScrollHandler);
+        }
+        marcadorScrollContainer = null;
+        marcadorScrollHandler = null;
+    }
+
+    window.addEventListener('resize', () => {
+        if (marcadorLeituraAtual) requestAnimationFrame(atualizarPosicaoPinMarcador);
+    });
+
+    window.cancelarModoMarcador = () => {
+        modoSelecaoMarcador = false;
+        const modal = document.getElementById('modalView');
+        const banner = document.getElementById('marcadorBannerSelecao');
+        if (modal) modal.classList.remove('modo-marcador-leitura');
+        if (banner) banner.classList.remove('ativo');
+        const editor = document.querySelector('#viewContainer .ql-editor');
+        if (editor && marcadorClickHandler) {
+            editor.removeEventListener('click', marcadorClickHandler);
+            marcadorClickHandler = null;
+        }
+        atualizarBotaoMarcadorUI();
+    };
+
+    window.limparEstadoVisualMarcador = () => {
+        window.cancelarModoMarcador();
+        desvincularScrollDoMarcador();
+        if (marcadorElementoAtual) {
+            marcadorElementoAtual.classList.remove('paragrafo-marcado-leitura');
+            marcadorElementoAtual = null;
+        }
+        marcadorLeituraAtual = null;
+        const pin = document.getElementById('readingBookmarkPin');
+        if (pin) pin.style.display = 'none';
+        atualizarBotaoMarcadorUI();
+    };
+
+    async function salvarMarcadorNoFirebase(marcadorObj) {
+        if (!currentUID || (!editingDocId && !viewingLibraryId)) return;
+        const tituloBase = (document.getElementById('viewTitle')?.textContent || '').replace(/\[.*?\]/g, '').trim();
+        const tituloBaseNorm = normalizarTituloBase(tituloBase);
+
+        const updates = [];
+        const tasksDone = new Set();
+        const libsDone = new Set();
+
+        const payload = { marcadorLeitura: marcadorObj };
+
+        if (editingDocId) {
+            tasksDone.add(editingDocId);
+            updates.push(updateDoc(doc(db, "planners", currentUID, "tasks", editingDocId), payload));
+            const tCache = allTasksCache.find(t => t.id === editingDocId);
+            if (tCache) tCache.marcadorLeitura = marcadorObj;
+        }
+        if (viewingLibraryId) {
+            libsDone.add(viewingLibraryId);
+            updates.push(updateDoc(doc(db, "planners", currentUID, "arquivos", viewingLibraryId), payload));
+            const aCache = bibliotecaCache.find(a => a.id === viewingLibraryId);
+            if (aCache) aCache.marcadorLeitura = marcadorObj;
+        }
+
+        // Sincroniza marcador entre Biblioteca e Cronograma Semanal pelo título base
+        if (tituloBaseNorm) {
+            try {
+                const [snapTasks, snapLib] = await Promise.all([
+                    getDocs(collection(db, "planners", currentUID, "tasks")),
+                    getDocs(collection(db, "planners", currentUID, "arquivos"))
+                ]);
+                snapTasks.forEach(d => {
+                    if (tasksDone.has(d.id)) return;
+                    const td = d.data();
+                    if (td.tipo === 'quiz') return;
+                    if (normalizarTituloBase(td.titulo) === tituloBaseNorm) {
+                        tasksDone.add(d.id);
+                        updates.push(updateDoc(d.ref, payload));
+                        const tc = allTasksCache.find(t => t.id === d.id);
+                        if (tc) tc.marcadorLeitura = marcadorObj;
+                    }
+                });
+                snapLib.forEach(d => {
+                    if (libsDone.has(d.id)) return;
+                    const ad = d.data();
+                    if (normalizarTituloBase(ad.nome) === tituloBaseNorm) {
+                        libsDone.add(d.id);
+                        updates.push(updateDoc(d.ref, payload));
+                        const ac = bibliotecaCache.find(a => a.id === d.id);
+                        if (ac) ac.marcadorLeitura = marcadorObj;
+                    }
+                });
+            } catch (e) {
+                console.warn("Aviso ao sincronizar marcador:", e);
+            }
+        }
+
+        if (updates.length > 0) {
+            await Promise.all(updates);
+        }
+    }
+
+    function aplicarDestaqueNoParagrafo(el, rolarAteEle = true) {
+        if (marcadorElementoAtual) {
+            marcadorElementoAtual.classList.remove('paragrafo-marcado-leitura');
+        }
+        marcadorElementoAtual = el;
+        if (!el) return;
+        el.classList.add('paragrafo-marcado-leitura');
+        vincularScrollDoMarcador();
+        if (rolarAteEle) {
+            setTimeout(() => {
+                try {
+                    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                } catch (_) {}
+                setTimeout(atualizarPosicaoPinMarcador, 350);
+                setTimeout(atualizarPosicaoPinMarcador, 750);
+            }, 120);
+        } else {
+            requestAnimationFrame(atualizarPosicaoPinMarcador);
+        }
+    }
+
+    window.irParaMarcadorLeitura = () => {
+        if (!marcadorLeituraAtual) return;
+        if (marcadorTipoAtual === 'texto' && marcadorElementoAtual && document.body.contains(marcadorElementoAtual)) {
+            marcadorElementoAtual.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            setTimeout(atualizarPosicaoPinMarcador, 400);
+        } else if (marcadorTipoAtual === 'pdf' && marcadorLeituraAtual.page) {
+            if (typeof pdfDoc !== 'undefined' && pdfDoc && marcadorLeituraAtual.page <= pdfDoc.numPages) {
+                pageNum = marcadorLeituraAtual.page;
+                renderPage(pageNum);
+                setTimeout(() => {
+                    const wrap = document.getElementById('pdf-wrapper');
+                    if (wrap && typeof marcadorLeituraAtual.scrollTop === 'number') {
+                        wrap.scrollTop = marcadorLeituraAtual.scrollTop;
+                    }
+                    atualizarPosicaoPinMarcador();
+                }, 350);
+            }
+        }
+    };
+
+    window.alternarMarcadorLeitura = async () => {
+        // Se já existe marcador salvo, clicar de novo desmarca e remove do Firebase
+        if (marcadorLeituraAtual) {
+            if (marcadorElementoAtual) {
+                marcadorElementoAtual.classList.remove('paragrafo-marcado-leitura');
+                marcadorElementoAtual = null;
+            }
+            marcadorLeituraAtual = null;
+            const pin = document.getElementById('readingBookmarkPin');
+            if (pin) pin.style.display = 'none';
+            atualizarBotaoMarcadorUI();
+            try {
+                await salvarMarcadorNoFirebase(null);
+                showFeedback("Marcador de leitura removido.", false);
+            } catch (e) {
+                console.error("Erro ao remover marcador:", e);
+                showFeedback("Erro ao remover marcador.", false);
+            }
+            return;
+        }
+
+        // Se já estava aguardando clique em um parágrafo, clicar de novo cancela
+        if (modoSelecaoMarcador) {
+            window.cancelarModoMarcador();
+            return;
+        }
+
+        // Caso seja PDF: marca diretamente a página e posição atual
+        if (marcadorTipoAtual === 'pdf') {
+            const wrap = document.getElementById('pdf-wrapper');
+            const novoMarcador = {
+                tipo: 'pdf',
+                page: typeof pageNum === 'number' ? pageNum : 1,
+                scrollTop: wrap ? Math.round(wrap.scrollTop) : 0,
+                updatedAt: Date.now()
+            };
+            marcadorLeituraAtual = novoMarcador;
+            vincularScrollDoMarcador();
+            atualizarBotaoMarcadorUI();
+            atualizarPosicaoPinMarcador();
+            try {
+                await salvarMarcadorNoFirebase(novoMarcador);
+                showFeedback(`Marcador salvo na página ${novoMarcador.page}!`, false);
+            } catch (e) {
+                console.error("Erro ao salvar marcador no PDF:", e);
+                showFeedback("Erro ao salvar marcador.", false);
+            }
+            return;
+        }
+
+        // Caso seja resumo de texto: ativa modo de escolha do parágrafo
+        const editor = document.querySelector('#viewContainer .ql-editor');
+        if (!editor) return showFeedback("Nenhum texto disponível para marcar.", false);
+
+        modoSelecaoMarcador = true;
+        const modal = document.getElementById('modalView');
+        const banner = document.getElementById('marcadorBannerSelecao');
+        if (modal) modal.classList.add('modo-marcador-leitura');
+        if (banner) banner.classList.add('ativo');
+        atualizarBotaoMarcadorUI();
+
+        marcadorClickHandler = async (ev) => {
+            if (!modoSelecaoMarcador) return;
+            const alvo = ev.target.closest('p, li, h1, h2, h3, h4, blockquote');
+            if (!alvo || !editor.contains(alvo)) return;
+            if (alvo.classList.contains('bloco-imagens-ia')) return;
+
+            const blocos = obterBlocosMarcaveisNoEditor();
+            const idx = blocos.indexOf(alvo);
+            if (idx === -1) return;
+
+            ev.preventDefault();
+            ev.stopPropagation();
+
+            const novoMarcador = {
+                tipo: 'texto',
+                index: idx,
+                preview: normalizarTrechoMarcador(alvo.innerText || alvo.textContent || ''),
+                updatedAt: Date.now()
+            };
+
+            window.cancelarModoMarcador();
+            marcadorLeituraAtual = novoMarcador;
+            aplicarDestaqueNoParagrafo(alvo, false);
+            atualizarBotaoMarcadorUI();
+
+            try {
+                await salvarMarcadorNoFirebase(novoMarcador);
+                showFeedback("Marcador salvo! Ao reabrir, o texto voltará aqui.", false);
+            } catch (e) {
+                console.error("Erro ao salvar marcador:", e);
+                showFeedback("Erro ao salvar marcador no Firebase.", false);
+            }
+        };
+
+        editor.addEventListener('click', marcadorClickHandler);
+    };
+
+    window.inicializarMarcadorParaItem = async (itemData, tipo) => {
+        window.limparEstadoVisualMarcador();
+        marcadorTipoAtual = tipo || 'texto';
+
+        let marcador = itemData?.marcadorLeitura || null;
+
+        // Se o cache local não trouxer, busca direto do Firestore (garante persistência após fechar/reabrir o site)
+        if (!marcador && currentUID) {
+            try {
+                if (editingDocId) {
+                    const snap = await getDoc(doc(db, "planners", currentUID, "tasks", editingDocId));
+                    if (snap.exists() && snap.data().marcadorLeitura) {
+                        marcador = snap.data().marcadorLeitura;
+                    }
+                } else if (viewingLibraryId) {
+                    const snap = await getDoc(doc(db, "planners", currentUID, "arquivos", viewingLibraryId));
+                    if (snap.exists() && snap.data().marcadorLeitura) {
+                        marcador = snap.data().marcadorLeitura;
+                    }
+                }
+            } catch (_) {}
+        }
+
+        if (!marcador) {
+            atualizarBotaoMarcadorUI();
+            return;
+        }
+
+        marcadorLeituraAtual = marcador;
+        atualizarBotaoMarcadorUI();
+
+        if (marcadorTipoAtual === 'texto') {
+            const blocos = obterBlocosMarcaveisNoEditor();
+            let alvo = null;
+            if (typeof marcador.index === 'number' && blocos[marcador.index]) {
+                const cand = blocos[marcador.index];
+                if (!marcador.preview || normalizarTrechoMarcador(cand.innerText || cand.textContent) === marcador.preview) {
+                    alvo = cand;
+                }
+            }
+            if (!alvo && marcador.preview) {
+                alvo = blocos.find(el => normalizarTrechoMarcador(el.innerText || el.textContent) === marcador.preview) || null;
+            }
+            if (!alvo && typeof marcador.index === 'number' && blocos[marcador.index]) {
+                alvo = blocos[marcador.index];
+            }
+            if (alvo) {
+                aplicarDestaqueNoParagrafo(alvo, true);
+            }
+        } else if (marcadorTipoAtual === 'pdf' && marcador.page) {
+            vincularScrollDoMarcador();
+            setTimeout(() => {
+                if (typeof pdfDoc !== 'undefined' && pdfDoc && marcador.page <= pdfDoc.numPages && marcador.page !== pageNum) {
+                    pageNum = marcador.page;
+                    renderPage(pageNum);
+                }
+                setTimeout(() => {
+                    const wrap = document.getElementById('pdf-wrapper');
+                    if (wrap && typeof marcador.scrollTop === 'number') {
+                        wrap.scrollTop = marcador.scrollTop;
+                    }
+                    atualizarPosicaoPinMarcador();
+                }, 400);
+            }, 600);
+        }
+    };
+
     function mostrarOpcoesVisualizadorUnificadas(exibirMenu) {
         const wrapper = document.getElementById('viewOptionsWrapper');
         if (wrapper) wrapper.style.display = exibirMenu ? 'inline-flex' : 'none';
         window.fecharViewOptionsMenu();
         if (exibirMenu) {
-            ['btnEditarNota', 'btnCorretorFeynman', 'btnAdicionarImagensBlocos', 'btnExportarPDF', 'btnExcluirEstudo'].forEach(id => {
+            ['btnEditarNota', 'btnCorretorFeynman', 'btnAdicionarImagensBlocos', 'btnExportarPDF', 'btnMarcadorLeitura', 'btnExcluirEstudo'].forEach(id => {
                 const el = document.getElementById(id);
                 if (el) el.style.display = 'flex';
             });
@@ -5714,9 +6228,11 @@
         if (fileData.tipo === 'pdf') {
             document.getElementById('viewTypeIcon').innerHTML = '<i class="far fa-file-pdf" style="color:#d44c47; font-size:20px;"></i>';
             renderizarVisualizadorPDF(container, fileData.url);
+            window.inicializarMarcadorParaItem(fileData, 'pdf');
         } else {
             document.getElementById('viewTypeIcon').innerHTML = '<i class="far fa-file-alt" style="color:#2383e2; font-size:20px;"></i>';
             renderQuillContent(container, fileData);
+            window.inicializarMarcadorParaItem(fileData, 'texto');
         }
     };
 
@@ -5739,9 +6255,11 @@
         if (data.pdfUrl) {
             document.getElementById('viewTypeIcon').innerHTML = '<i class="far fa-file-pdf" style="color:#d44c47; font-size:20px;"></i>';
             renderizarVisualizadorPDF(container, data.pdfUrl);
+            window.inicializarMarcadorParaItem(data, 'pdf');
         } else {
             document.getElementById('viewTypeIcon').innerHTML = '<i class="far fa-file-alt" style="color:#2383e2; font-size:20px;"></i>';
             renderQuillContent(container, data);
+            window.inicializarMarcadorParaItem(data, 'texto');
         }
     };
 
@@ -6385,7 +6903,10 @@
         if(!loading) setTimeout(() => el.style.display = 'none', 3000);
     };
     window.fecharModal = () => document.getElementById('modalEditor').style.display = 'none';
-    window.fecharModalView = () => document.getElementById('modalView').style.display = 'none';
+    window.fecharModalView = () => {
+        document.getElementById('modalView').style.display = 'none';
+        if (typeof window.limparEstadoVisualMarcador === 'function') window.limparEstadoVisualMarcador();
+    };
     
     // --- RESET NOVO ESTUDO (MODO NORMAL) ---
     document.getElementById('btnNovoAssunto').onclick = () => {
@@ -6913,6 +7434,7 @@
         editingDocId = null;
         viewingLibraryId = null;
         mostrarOpcoesVisualizadorUnificadas(false);
+        if (typeof window.limparEstadoVisualMarcador === 'function') window.limparEstadoVisualMarcador();
         
         document.getElementById('modalView').style.display = 'flex';
     };
