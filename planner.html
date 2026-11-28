@@ -8700,37 +8700,272 @@
     };
 
     // ============================================================
-    // 🖨️ EXPORTAR PARA PDF
+    // 🖨️ EXPORTAR PARA PDF (Vetorial: texto selecionável, justificado e imagens sem cortes)
     // ============================================================
-    window.exportarParaPDF = () => {
-        const title = document.getElementById('viewTitle').textContent || 'Resumo';
-        
-        // Aponta direto para o conteúdo interno para driblar o overflow:hidden do layout
+    window.exportarParaPDF = async () => {
+        const title = (document.getElementById('viewTitle')?.textContent || 'Resumo').trim();
         const element = document.querySelector('#viewContainer .ql-editor');
-        
+
         if (!element) {
             return window.showFeedback("Nenhum texto encontrado para exportar.", false);
         }
-        
-        // Configurações avançadas com correção de quebra de página
-        const opt = {
-            margin:       15,
-            filename:     `${title}.pdf`,
-            image:        { type: 'jpeg', quality: 0.98 },
-            html2canvas:  { scale: 2, useCORS: true, scrollY: 0 }, 
-            jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' },
-            pagebreak:    { mode: ['avoid-all', 'css', 'legacy'] } // Força a quebra inteligente de páginas
-        };
 
-        window.showFeedback("Gerando arquivo PDF...", true);
-        
-        // Gera o PDF e faz o download
-        html2pdf().set(opt).from(element).save().then(() => {
-            window.showFeedback("PDF gerado com sucesso!", false);
-        }).catch(err => {
+        window.showFeedback("Preparando PDF com texto selecionável...", true);
+
+        try {
+            // Clona o conteúdo para ajustar figuras/legendas sem alterar a visualização atual
+            const clone = element.cloneNode(true);
+
+            // Remove botões/controles interativos caso existam dentro do resumo
+            clone.querySelectorAll('button, .btn-trocar-img, .no-print').forEach(el => el.remove());
+
+            // Agrupa imagem (.bloco-imagens-ia com <img>) + legenda imediatamente seguinte em <figure> indivisível
+            const filhos = Array.from(clone.children);
+            for (let i = 0; i < filhos.length; i++) {
+                const atual = filhos[i];
+                if (!atual || !atual.parentNode) continue;
+                const temImg = atual.tagName === 'IMG' || atual.querySelector('img');
+                if (!temImg) continue;
+
+                const figure = document.createElement('figure');
+                figure.className = 'pdf-figure-group';
+                atual.parentNode.insertBefore(figure, atual);
+                figure.appendChild(atual);
+
+                const prox = filhos[i + 1];
+                if (
+                    prox &&
+                    prox.parentNode &&
+                    prox.classList.contains('bloco-imagens-ia') &&
+                    !prox.querySelector('img')
+                ) {
+                    prox.classList.add('pdf-figure-caption');
+                    figure.appendChild(prox);
+                    i++;
+                }
+            }
+
+            // Garante que qualquer imagem solta dentro de parágrafos também respeite redimensionamento seguro
+            clone.querySelectorAll('img').forEach(img => {
+                img.removeAttribute('width');
+                img.removeAttribute('height');
+                img.setAttribute('referrerpolicy', 'no-referrer');
+            });
+
+            const tituloEscapado = title
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+
+            const htmlImpressao = `<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>${tituloEscapado}</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.quilljs.com/1.3.6/quill.snow.css" rel="stylesheet">
+    <style>
+        @page {
+            size: A4 portrait;
+            margin: 18mm 16mm 18mm 16mm;
+        }
+        * {
+            box-sizing: border-box;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            background: #ffffff;
+            color: #222222;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            font-size: 11pt;
+            line-height: 1.55;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+        .pdf-header {
+            border-bottom: 2px solid #2383e2;
+            padding-bottom: 8px;
+            margin-bottom: 16px;
+        }
+        .pdf-header h1 {
+            margin: 0;
+            font-size: 17pt;
+            line-height: 1.25;
+            color: #1f2937;
+            text-align: left !important;
+        }
+        .ql-snow {
+            border: none !important;
+        }
+        .ql-editor {
+            padding: 0 !important;
+            overflow: visible !important;
+            height: auto !important;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+            font-size: 10.8pt !important;
+            line-height: 1.58 !important;
+            color: #222222 !important;
+            text-align: justify !important;
+            hyphens: auto;
+        }
+        .ql-editor p,
+        .ql-editor li,
+        .ql-editor blockquote {
+            text-align: justify !important;
+            orphans: 3;
+            widows: 3;
+        }
+        .ql-editor h1,
+        .ql-editor h2,
+        .ql-editor h3,
+        .ql-editor h4 {
+            text-align: left !important;
+            break-after: avoid !important;
+            page-break-after: avoid !important;
+            margin-top: 14px;
+            margin-bottom: 6px;
+            color: #1f2937;
+        }
+        /* Bloco indivisível de imagem + legenda: se não couber, realoca inteiro para a próxima página */
+        .pdf-figure-group {
+            margin: 14px auto !important;
+            padding: 0 !important;
+            text-align: center !important;
+            break-inside: avoid !important;
+            page-break-inside: avoid !important;
+            display: block;
+            width: 100%;
+        }
+        .pdf-figure-group p {
+            text-align: center !important;
+            margin: 4px auto !important;
+        }
+        .pdf-figure-caption {
+            font-size: 9pt !important;
+            line-height: 1.35 !important;
+            color: #555555 !important;
+            text-align: center !important;
+            margin-top: 6px !important;
+        }
+        .ql-editor img {
+            display: block !important;
+            margin: 6px auto !important;
+            max-width: 92% !important;
+            max-height: 125mm !important;
+            width: auto !important;
+            height: auto !important;
+            object-fit: contain !important;
+            border-radius: 6px;
+            break-inside: avoid !important;
+            page-break-inside: avoid !important;
+        }
+        .ql-editor table {
+            width: 100% !important;
+            border-collapse: collapse !important;
+            margin: 12px 0 !important;
+            font-size: 9.5pt !important;
+            break-inside: auto;
+        }
+        .ql-editor thead {
+            display: table-header-group;
+        }
+        .ql-editor tr {
+            break-inside: avoid !important;
+            page-break-inside: avoid !important;
+        }
+        .ql-editor th,
+        .ql-editor td {
+            border: 1px solid #d1d5db !important;
+            padding: 6px 8px !important;
+            text-align: left !important;
+            vertical-align: top;
+        }
+        .ql-editor th {
+            background: #f3f4f6 !important;
+            font-weight: 600;
+        }
+        a[href]:after {
+            content: none !important;
+        }
+    </style>
+</head>
+<body>
+    <div class="pdf-header">
+        <h1>${tituloEscapado}</h1>
+    </div>
+    <div class="ql-snow">
+        <div class="ql-editor">${clone.innerHTML}</div>
+    </div>
+</body>
+</html>`;
+
+            // Remove iframe anterior se existir
+            const oldIframe = document.getElementById('pdfPrintIframe');
+            if (oldIframe) oldIframe.remove();
+
+            const iframe = document.createElement('iframe');
+            iframe.id = 'pdfPrintIframe';
+            iframe.style.position = 'fixed';
+            iframe.style.right = '0';
+            iframe.style.bottom = '0';
+            iframe.style.width = '0';
+            iframe.style.height = '0';
+            iframe.style.border = '0';
+            iframe.style.visibility = 'hidden';
+            document.body.appendChild(iframe);
+
+            const docIframe = iframe.contentWindow.document;
+            docIframe.open();
+            docIframe.write(htmlImpressao);
+            docIframe.close();
+
+            // Aguarda fontes e todas as imagens carregarem (máx. 4s) antes de abrir a impressão/Salvar como PDF
+            const aguardarImagens = () => new Promise(resolve => {
+                const imgs = Array.from(docIframe.querySelectorAll('img'));
+                if (imgs.length === 0) return setTimeout(resolve, 350);
+                let pendentes = imgs.length;
+                const finalizar = () => {
+                    pendentes--;
+                    if (pendentes <= 0) resolve();
+                };
+                imgs.forEach(img => {
+                    if (img.complete) {
+                        finalizar();
+                    } else {
+                        img.addEventListener('load', finalizar, { once: true });
+                        img.addEventListener('error', finalizar, { once: true });
+                    }
+                });
+                setTimeout(resolve, 4000);
+            });
+
+            await aguardarImagens();
+
+            const tituloOriginalPagina = document.title;
+            document.title = title;
+
+            const restaurar = () => {
+                document.title = tituloOriginalPagina;
+                setTimeout(() => {
+                    try { iframe.remove(); } catch (_) {}
+                }, 1500);
+            };
+
+            iframe.contentWindow.addEventListener('afterprint', restaurar, { once: true });
+            window.showFeedback("Selecione 'Salvar como PDF' na janela de impressão.", false);
+            iframe.contentWindow.focus();
+            iframe.contentWindow.print();
+
+            // Fallback de limpeza caso o navegador não dispare afterprint
+            setTimeout(() => {
+                if (document.title !== tituloOriginalPagina) document.title = tituloOriginalPagina;
+            }, 3000);
+        } catch (err) {
             console.error("Erro ao gerar PDF:", err);
             window.showFeedback("Erro ao exportar PDF.", false);
-        });
+        }
     };
 
     // ============================================================
