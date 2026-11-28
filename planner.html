@@ -1920,7 +1920,7 @@
 
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
     import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
-    import { getFirestore, collection, addDoc, getDocs, query, orderBy, serverTimestamp, doc, updateDoc, getDoc, deleteDoc, where, limit } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+    import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, addDoc, getDocs, query, orderBy, serverTimestamp, doc, updateDoc, getDoc, deleteDoc, where, limit } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
     import { getStorage, ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-storage.js";
     import { bancoAnatomia } from './banco_anatomia.js'; // <--- BANCO DE ANATOMIA
         // --- POPULAR O FILTRO DE REGIÕES ---
@@ -1954,8 +1954,31 @@
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
-    const db = getFirestore(app);
+    let db;
+    try {
+        db = initializeFirestore(app, {
+            localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
+        });
+    } catch (e) {
+        db = getFirestore(app);
+    }
     const storage = getStorage(app);
+
+    // Helper de retry automático com backoff para evitar falhas intermitentes de rede/Firestore
+    async function executarComRetry(fn, tentativas = 3, delayBaseMs = 700) {
+        let ultimoErro;
+        for (let i = 0; i < tentativas; i++) {
+            try {
+                return await fn();
+            } catch (err) {
+                ultimoErro = err;
+                if (i < tentativas - 1) {
+                    await new Promise(r => setTimeout(r, delayBaseMs * (i + 1)));
+                }
+            }
+        }
+        throw ultimoErro;
+    }
 
     let currentUID = null;
     let editingDocId = null;
@@ -4403,7 +4426,7 @@
 
         try {
             const userRef = doc(db, "usuarios", emailSeguro);
-            const snap = await getDoc(userRef);
+            const snap = await executarComRetry(() => getDoc(userRef), 3, 600);
             if (snap.exists()) {
                 const dados = snap.data();
                 autorizado = dados.autorizado === true;
@@ -4462,23 +4485,43 @@
 
             const btnGratis = document.getElementById('navSimuladosGratuitos');
             if (btnGratis) btnGratis.click();
+            carregarSimuladosGratuitos();
         }
-
-        carregarSimuladosGratuitos();
         if (typeof window.atualizarEstadoGemmaChat === "function") {
             window.atualizarEstadoGemmaChat();
         }
     });
 
-        async function loadDataAndInit(dataInicio, dataFim) {
+    let boardLoadSeq = 0;
+    const weekTasksCache = new Map();
+
+    async function loadDataAndInit(dataInicio, dataFim) {
         if (!currentUID) return;
-        
+
+        const seqAtual = ++boardLoadSeq;
         const hoje = new Date();
         const start = dataInicio ? new Date(dataInicio) : getStartOfWeek(hoje);
+        start.setHours(0, 0, 0, 0);
         const end = dataFim ? new Date(dataFim) : new Date(start);
-        if(!dataFim) {
+        if (!dataFim) {
             end.setDate(end.getDate() + 6);
-            end.setHours(23, 59, 59, 999);
+        }
+        end.setHours(23, 59, 59, 999);
+
+        if (document.getElementById('weekSelect').options.length === 0) {
+            setupWeekNavigatorFixo();
+        }
+
+        const weekKey = `${start.getTime()}_${end.getTime()}`;
+        const boardEl = document.getElementById('weeklyBoard');
+
+        // Se já visitou esta semana na sessão, renderiza instantaneamente do cache em memória enquanto atualiza
+        if (weekTasksCache.has(weekKey)) {
+            allTasksCache = weekTasksCache.get(weekKey);
+            renderWeeklyBoard();
+            updateGoals();
+        } else if (boardEl && boardEl.children.length === 0) {
+            boardEl.innerHTML = `<div style="grid-column: 1 / -1; text-align:center; padding:60px 20px; color:#888; font-size:14px;"><i class="fas fa-spinner fa-spin" style="margin-right:8px;"></i> Carregando cronograma da semana...</div>`;
         }
 
         const q = query(
@@ -4486,18 +4529,33 @@
             where("targetDate", ">=", start.getTime()),
             where("targetDate", "<=", end.getTime())
         );
-        
-        const snap = await getDocs(q);
-        allTasksCache = [];
-        snap.forEach(d => allTasksCache.push({ id: d.id, ...d.data() }));
-        
-        if (document.getElementById('weekSelect').options.length === 0) {
-            setupWeekNavigatorFixo(); 
+
+        try {
+            const snap = await executarComRetry(() => getDocs(q), 3, 700);
+            if (seqAtual !== boardLoadSeq) return; // Ignora resposta antiga se o usuário já trocou de semana
+
+            const freshTasks = [];
+            snap.forEach(d => freshTasks.push({ id: d.id, ...d.data() }));
+            allTasksCache = freshTasks;
+            weekTasksCache.set(weekKey, freshTasks);
+
+            renderWeeklyBoard();
+            updateGoals();
+            loadAgenda().catch(err => console.warn("Aviso ao carregar agenda:", err));
+        } catch (err) {
+            console.error("Erro ao carregar cronograma da semana:", err);
+            if (seqAtual !== boardLoadSeq) return;
+            if (!weekTasksCache.has(weekKey) && boardEl) {
+                boardEl.innerHTML = `
+                    <div style="grid-column: 1 / -1; text-align:center; padding:60px 20px; color:#666;">
+                        <p style="margin-bottom:14px; font-size:14px;">Não foi possível carregar o cronograma agora (conexão instável).</p>
+                        <button class="btn-action btn-primary" style="margin:0 auto;" onclick="window.changeWeek(document.getElementById('weekSelect').value)">
+                            <i class="fas fa-redo"></i> Tentar novamente
+                        </button>
+                    </div>`;
+            }
+            showFeedback("Falha temporária ao sincronizar cronograma.", false);
         }
-        
-        renderWeeklyBoard();
-        updateGoals(); 
-        await loadAgenda(); 
     }
 
 
@@ -4686,29 +4744,24 @@
                 let icon = t.tipo === 'pdf' ? '<i class="far fa-file-pdf"></i>' : '<i class="far fa-file-alt"></i>';
                 if(isQuiz) icon = '<i class="fas fa-brain" style="color:#9065b0"></i>';
 
-                let labelRevisao = t.titulo.includes('[REC]') ? 'Estudo' : 'Revisão';
+                const tituloSeguro = t.titulo || 'Sem título';
+                const tagSegura = t.tag || 'GERAL';
+                let labelRevisao = tituloSeguro.includes('[REC]') ? 'Estudo' : 'Revisão';
                 if(isQuiz) labelRevisao = 'Simulado';
-
-                // --- BOTÃO GERAR QUIZ (Só aparece se NÃO for quiz) ---
-                const btnGerarQuiz = !isQuiz ? 
-                    `<div class="btn-brain" title="Gerar Quiz" 
-                        onclick="event.stopPropagation(); window.gerarQuiz('${t.id}', '${t.titulo.replace(/'/g, "")}', '${t.tipo === 'texto' ? (t.contentHTML || '').replace(/'/g, "").replace(/"/g, "").replace(/\n/g, " ") : ''}', '${t.tipo}')">
-                        <i class="fas fa-brain"></i>
-                     </div>` : '';
 
                 // Ação do Clique no Card
                 card.onclick = (e) => {
                     if(e.target.classList.contains('custom-checkbox') || e.target.closest('.btn-brain')) return;
                     
                     if(isQuiz) {
-                        window.abrirQuizPlayer(t.titulo, t.contentHTML);
+                        window.abrirQuizPlayer(tituloSeguro, t.contentHTML || '');
                     } else {
                         window.abrirItem(t.id);
                     }
                 };
 
                 let tagColor = 'var(--tag-blue)'; let tagText = 'var(--text-blue)';
-                const tagUp = t.tag.toUpperCase();
+                const tagUp = tagSegura.toUpperCase();
                 if(tagUp.includes('GINE')) { tagColor = 'var(--tag-red)'; tagText = 'var(--text-red)'; }
                 if(tagUp.includes('PED')) { tagColor = 'var(--tag-yellow)'; tagText = 'var(--text-yellow)'; }
                 if(tagUp.includes('CIR')) { tagColor = 'var(--tag-green)'; tagText = 'var(--text-green)'; }
@@ -4719,9 +4772,9 @@
                         <input type="checkbox" class="custom-checkbox" ${t.concluido ? 'checked' : ''} 
                                onchange="window.toggleConcluido('${t.id}', this.checked)">
                         <div>
-                            <div class="card-title">${t.titulo.replace(/\[.*?\]/, '').trim()}</div>
+                            <div class="card-title"></div>
                             <div class="card-tags">
-                                <span class="tag-pill" style="background:${tagColor}; color:${tagText}">${t.tag}</span>
+                                <span class="tag-pill" style="background:${tagColor}; color:${tagText}"></span>
                             </div>
                         </div>
                     </div>
@@ -4729,8 +4782,23 @@
                         <span class="meta-item">${icon} ${labelRevisao}</span>
                         ${atrasada ? `<span class="atraso-badge"><i class="fas fa-exclamation-circle"></i> Atrasado</span>` : ''}
                     </div>
-                    ${btnGerarQuiz}
                 `;
+                card.querySelector('.card-title').textContent = tituloSeguro.replace(/\[.*?\]/g, '').trim();
+                card.querySelector('.tag-pill').textContent = tagSegura;
+
+                // Botão Gerar Quiz via addEventListener (evita injetar HTML gigante no onclick e nunca quebra o DOM)
+                if (!isQuiz) {
+                    const btnBrain = document.createElement('div');
+                    btnBrain.className = 'btn-brain';
+                    btnBrain.title = 'Gerar Quiz';
+                    btnBrain.innerHTML = '<i class="fas fa-brain"></i>';
+                    btnBrain.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        window.gerarQuiz(t.id, tituloSeguro, t.tipo === 'texto' ? (t.contentHTML || '') : '', t.tipo);
+                    });
+                    card.appendChild(btnBrain);
+                }
+
                 columns[colIndex].element.appendChild(card);
             }
         });
@@ -6874,6 +6942,7 @@
         document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
         document.getElementById('navSimuladosGratuitos').classList.add('active');
         window.toggleTopBarElements(false);
+        carregarSimuladosGratuitos();
     };
 
     async function carregarSimuladosGratuitos() {
