@@ -755,19 +755,13 @@
        🎨 ESTÉTICA DISCRETA: PLANO GRATUITO / PREMIUM (SEM EMOJIS)
        ========================================================= */
     .nav-item.nav-locked-premium {
-        color: #9ca3af !important;
-        opacity: 0.48;
-        filter: grayscale(100%);
+        opacity: 0.45;
         text-decoration: none !important;
-        transition: opacity 0.2s ease, background 0.2s ease, color 0.2s ease;
-    }
-    .nav-item.nav-locked-premium i {
-        color: #9ca3af !important;
+        transition: opacity 0.2s ease, background 0.2s ease;
     }
     .nav-item.nav-locked-premium:hover {
         opacity: 0.72;
         background: rgba(0, 0, 0, 0.035);
-        color: #6b7280 !important;
     }
     .plan-badge-premium {
         background: #f1f5f9 !important;
@@ -1854,14 +1848,14 @@
                 </div>
             </section>
 
-            <section id="secSimuladosGratuitos" class="hidden" style="height: 100%; display: flex; flex-direction: column; overflow-y: auto;">
+            <section id="secSimuladosGratuitos" class="hidden" style="flex: 1; min-height: 0; height: 100%; display: flex; flex-direction: column; overflow-y: auto; padding-bottom: 120px;">
                 <div class="header-actions">
                     <h1 class="page-title">Simulados Gratuitos</h1>
                 </div>
-                <div style="background: white; border-radius: 8px; border: 1px solid var(--border-color); padding: 30px; text-align: center; margin-bottom: 40px;">
+                <div style="background: white; border-radius: 8px; border: 1px solid var(--border-color); padding: 30px; text-align: center; flex-shrink: 0;">
                     <h3 style="color: #27ae60; margin-bottom: 15px; font-size: 24px;"><i class="fas fa-gift"></i> Área Gratuita</h3>
                     <p style="color: #666; margin-bottom: 30px;">Aqui você tem acesso a simulados liberados gratuitamente para todos os usuários.</p>
-                    <div id="listaSimuladosGratuitos" style="display: flex; flex-direction: column; gap: 15px; max-width: 700px; margin: 0 auto; padding-bottom: 60px;">
+                    <div id="listaSimuladosGratuitos" style="display: flex; flex-direction: column; gap: 15px; max-width: 700px; margin: 0 auto; padding-bottom: 24px;">
                     </div>
                 </div>
             </section>
@@ -6895,23 +6889,45 @@
                 container.innerHTML = '<p style="color: #999;">Nenhum simulado gratuito disponível no momento.</p>';
                 return;
             }
+
+            const simulados = [];
+            snap.forEach(docSnap => simulados.push({ id: docSnap.id, ...docSnap.data() }));
+
+            // Ordena pela data de postagem (mais recente no topo, rolando até o primeiro postado no final)
+            const getTimestampMs = (item) => {
+                if (item.criadoEm && typeof item.criadoEm.toMillis === 'function') return item.criadoEm.toMillis();
+                if (item.criadoEm && typeof item.criadoEm.seconds === 'number') return item.criadoEm.seconds * 1000;
+                if (typeof item.criadoEm === 'number') return item.criadoEm;
+                if (typeof item.data === 'number') return item.data;
+                return 0;
+            };
+            simulados.sort((a, b) => getTimestampMs(b) - getTimestampMs(a));
             
-            snap.forEach(docSnap => {
-                const data = docSnap.data();
+            simulados.forEach(data => {
                 const div = document.createElement('div');
-                div.style.cssText = "padding: 15px 25px; border: 1px solid #ddd; border-left: 5px solid #27ae60; border-radius: 8px; background: #fdfdfd; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 4px rgba(0,0,0,0.02); transition: 0.2s;";
+                div.style.cssText = "padding: 15px 25px; border: 1px solid #ddd; border-left: 5px solid #27ae60; border-radius: 8px; background: #fdfdfd; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-shrink: 0; box-shadow: 0 2px 4px rgba(0,0,0,0.02); transition: 0.2s;";
                 div.onmouseover = () => div.style.boxShadow = "0 4px 8px rgba(0,0,0,0.05)";
                 div.onmouseout = () => div.style.boxShadow = "0 2px 4px rgba(0,0,0,0.02)";
-                
-                div.innerHTML = `
-                    <div style="display: flex; flex-direction: column; text-align: left;">
-                        <span style="font-weight: 700; color: #333; font-size: 15px;">${data.titulo}</span>
-                        <span style="font-size: 11px; color: #888; margin-top: 4px;"><i class="fas fa-lock-open"></i> Acesso Liberado</span>
-                    </div>
-                    <button class="btn-action btn-primary" style="background: #27ae60; border: none; padding: 10px 20px;" onclick="window.abrirQuizPlayer('${data.titulo.replace(/'/g, "\\'")}', '${data.html.replace(/'/g, "\\'").replace(/"/g, '&quot;').replace(/\n/g, '')}')">
-                        <i class="fas fa-play"></i> Fazer Simulado
-                    </button>
+
+                const ts = getTimestampMs(data);
+                const dataTexto = ts ? ` · ${new Date(ts).toLocaleDateString('pt-BR')}` : '';
+
+                const infoDiv = document.createElement('div');
+                infoDiv.style.cssText = "display: flex; flex-direction: column; text-align: left; min-width: 0; flex: 1;";
+                infoDiv.innerHTML = `
+                    <span style="font-weight: 700; color: #333; font-size: 15px;"></span>
+                    <span style="font-size: 11px; color: #888; margin-top: 4px;"><i class="fas fa-lock-open"></i> Acesso Liberado${dataTexto}</span>
                 `;
+                infoDiv.querySelector('span').textContent = data.titulo || 'Simulado';
+
+                const btn = document.createElement('button');
+                btn.className = 'btn-action btn-primary';
+                btn.style.cssText = "background: #27ae60; border: none; padding: 10px 20px; flex-shrink: 0;";
+                btn.innerHTML = '<i class="fas fa-play"></i> Fazer Simulado';
+                btn.addEventListener('click', () => window.abrirQuizPlayer(data.titulo || 'Simulado', data.html || ''));
+
+                div.appendChild(infoDiv);
+                div.appendChild(btn);
                 container.appendChild(div);
             });
         } catch (e) {
