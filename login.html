@@ -274,9 +274,8 @@ async function processarUsuario(user) {
     window.location.href = "planner.html";
 
   } catch (err) {
-    console.error("Erro ao processar usuário:", err);
-    showStatus("⚠️ Erro de conexão. Tentando entrar...", "error");
-    window.location.href = "planner.html";
+    console.error("Erro ao validar sessão.");
+    showStatus("Não foi possível verificar sua conta agora. Recarregue a página ou tente novamente.", "error");
   }
 }
 
@@ -291,10 +290,23 @@ onAuthStateChanged(auth, async (user) => {
 // =============================================
 // LOGIN COM EMAIL E SENHA
 // =============================================
+let ultimoEnvioAuthMs = 0;
+function validarFormatoEmail(email) {
+  return email.length <= 120 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
 document.getElementById("btnLoginEmail").addEventListener("click", async () => {
-  const email = document.getElementById("loginEmail").value.trim();
+  const agora = Date.now();
+  if (agora - ultimoEnvioAuthMs < 1500) return;
+  ultimoEnvioAuthMs = agora;
+
+  const email = document.getElementById("loginEmail").value.trim().toLowerCase();
   const senha = document.getElementById("loginSenha").value;
   if (!email || !senha) { showStatus("Preencha e-mail e senha.", "error"); return; }
+  if (!validarFormatoEmail(email) || senha.length > 128) {
+    showStatus("E-mail ou senha inválidos.", "error");
+    return;
+  }
 
   const btn = document.getElementById("btnLoginEmail");
   btn.disabled = true;
@@ -303,15 +315,16 @@ document.getElementById("btnLoginEmail").addEventListener("click", async () => {
 
   try {
     await signInWithEmailAndPassword(auth, email, senha);
-    // onAuthStateChanged vai cuidar do redirecionamento
   } catch (e) {
+    // Mensagem unificada para evitar enumeração de contas cadastradas
     const msgs = {
-      'auth/user-not-found': 'E-mail não cadastrado.',
-      'auth/wrong-password': 'Senha incorreta.',
+      'auth/user-not-found': 'E-mail ou senha inválidos.',
+      'auth/wrong-password': 'E-mail ou senha inválidos.',
       'auth/invalid-credential': 'E-mail ou senha inválidos.',
-      'auth/too-many-requests': 'Muitas tentativas. Tente mais tarde.'
+      'auth/invalid-email': 'E-mail ou senha inválidos.',
+      'auth/too-many-requests': 'Muitas tentativas. Aguarde alguns minutos e tente novamente.'
     };
-    showStatus(msgs[e.code] || `Erro: ${e.message}`, "error");
+    showStatus(msgs[e.code] || 'Não foi possível entrar agora. Tente novamente.', "error");
     btn.disabled = false;
     btn.innerHTML = '<i class="fas fa-sign-in-alt"></i> Entrar';
   }
@@ -321,13 +334,19 @@ document.getElementById("btnLoginEmail").addEventListener("click", async () => {
 // CADASTRO COM EMAIL E SENHA
 // =============================================
 document.getElementById("btnCadastrar").addEventListener("click", async () => {
+  const agora = Date.now();
+  if (agora - ultimoEnvioAuthMs < 1500) return;
+  ultimoEnvioAuthMs = agora;
+
   const nome = document.getElementById("cadNome").value.trim();
-  const email = document.getElementById("cadEmail").value.trim();
+  const email = document.getElementById("cadEmail").value.trim().toLowerCase();
   const senha = document.getElementById("cadSenha").value;
   const senhaConfirm = document.getElementById("cadSenhaConfirm").value;
 
   if (!nome || !email || !senha) { showStatus("Preencha todos os campos.", "error"); return; }
-  if (senha.length < 6) { showStatus("Senha deve ter no mínimo 6 caracteres.", "error"); return; }
+  if (nome.length < 2 || nome.length > 80) { showStatus("O nome deve ter entre 2 e 80 caracteres.", "error"); return; }
+  if (!validarFormatoEmail(email)) { showStatus("Informe um e-mail válido.", "error"); return; }
+  if (senha.length < 6 || senha.length > 128) { showStatus("A senha deve ter entre 6 e 128 caracteres.", "error"); return; }
   if (senha !== senhaConfirm) { showStatus("As senhas não coincidem.", "error"); return; }
 
   const btn = document.getElementById("btnCadastrar");
@@ -366,11 +385,12 @@ document.getElementById("btnCadastrar").addEventListener("click", async () => {
   } catch (e) {
     processandoCadastro = false;
     const msgs = {
-      'auth/email-already-in-use': 'Este e-mail já está cadastrado. Tente fazer login.',
+      'auth/email-already-in-use': 'Não foi possível concluir o cadastro com este e-mail. Tente fazer login.',
       'auth/invalid-email': 'E-mail inválido.',
-      'auth/weak-password': 'Senha muito fraca.'
+      'auth/weak-password': 'Senha muito fraca. Escolha uma senha mais forte.',
+      'auth/too-many-requests': 'Muitas tentativas. Aguarde alguns minutos.'
     };
-    showStatus(msgs[e.code] || `Erro: ${e.message}`, "error");
+    showStatus(msgs[e.code] || 'Não foi possível criar a conta agora. Tente novamente.', "error");
     btn.disabled = false;
     btn.innerHTML = '<i class="fas fa-user-plus"></i> Criar Conta Gratuita';
   }
@@ -397,22 +417,45 @@ document.getElementById("btnGitHubCadastro").addEventListener("click", () => log
 // =============================================
 // PAGAMENTO (mantido)
 // =============================================
+function validarUrlPagamentoSegura(urlRaw) {
+  try {
+    const u = new URL(urlRaw);
+    if (u.protocol !== 'https:') return false;
+    const h = u.hostname.toLowerCase();
+    return h === 'mercadopago.com' || h.endsWith('.mercadopago.com') ||
+           h === 'mercadopago.com.br' || h.endsWith('.mercadopago.com.br');
+  } catch (_) {
+    return false;
+  }
+}
+
 window.iniciarPagamento = async () => {
   const btn = document.getElementById('btnPagarModal');
-  const cupom = document.getElementById('cupomInput').value;
+  const cupom = (document.getElementById('cupomInput').value || '').trim().slice(0, 40);
   btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Processando...';
   btn.disabled = true;
   try {
+    const token = auth.currentUser ? await auth.currentUser.getIdToken() : null;
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+
     const res = await fetch('https://us-central1-simuladosmedicina-6a01b.cloudfunctions.net/criarAssinatura', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({ email: currentUserEmail, cupom })
     });
     const data = await res.json();
-    if (data.init_point) { window.location.href = data.init_point; }
-    else { alert("Erro ao criar pagamento."); btn.innerHTML = '<i class="fas fa-bolt"></i> Assinar Agora'; btn.disabled = false; }
+    if (data.init_point && validarUrlPagamentoSegura(data.init_point)) {
+      window.location.href = data.init_point;
+    } else {
+      alert("Não foi possível iniciar o pagamento agora.");
+      btn.innerHTML = '<i class="fas fa-bolt"></i> Assinar Agora';
+      btn.disabled = false;
+    }
   } catch (e) {
-    alert("Erro de conexão."); btn.innerHTML = '<i class="fas fa-bolt"></i> Assinar Agora'; btn.disabled = false;
+    alert("Erro de conexão ao iniciar pagamento.");
+    btn.innerHTML = '<i class="fas fa-bolt"></i> Assinar Agora';
+    btn.disabled = false;
   }
 };
 
