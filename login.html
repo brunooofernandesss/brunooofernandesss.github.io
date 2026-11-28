@@ -204,6 +204,12 @@ let currentUserEmail = "";
 // Flag para evitar que onAuthStateChanged redirecione durante o cadastro manual
 let processandoCadastro = false;
 
+function registrarExpiracaoSessao() {
+  try {
+    localStorage.setItem("planner_session_expires_at", String(Date.now() + 60 * 60 * 1000));
+  } catch (_) {}
+}
+
 function showStatus(msg, type) {
   statusEl.textContent = msg;
   statusEl.style.color = type === 'error' ? '#d32f2f' : '#2e7d32';
@@ -251,6 +257,7 @@ async function processarUsuario(user) {
         }
       });
       showStatus("✅ Conta criada! Entrando como gratuito...", "success");
+      registrarExpiracaoSessao();
       window.location.href = "planner.html";
       return;
     }
@@ -271,7 +278,8 @@ async function processarUsuario(user) {
 
     // Redireciona — o planner decide o plano lendo o Firestore
     showStatus("✅ Redirecionando...", "success");
-    window.location.href = "planner.html";
+    registrarExpiracaoSessao();
+      window.location.href = "planner.html";
 
   } catch (err) {
     console.error("Erro ao validar sessão.");
@@ -380,7 +388,8 @@ document.getElementById("btnCadastrar").addEventListener("click", async () => {
 
     showStatus("✅ Conta criada com sucesso! Entrando...", "success");
     processandoCadastro = false;
-    window.location.href = "planner.html";
+    registrarExpiracaoSessao();
+      window.location.href = "planner.html";
 
   } catch (e) {
     processandoCadastro = false;
