@@ -684,6 +684,184 @@
         50% { transform: scale(1.45); opacity: 0.45; }
     }
 
+    /* =========================================================
+       ⋮ MENU VERTICAL DE OPÇÕES DO VISUALIZADOR (#modalView)
+       ========================================================= */
+    .view-options-wrapper {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+    }
+    .view-options-dropdown {
+        display: none;
+        position: absolute;
+        top: calc(100% + 6px);
+        right: 0;
+        min-width: 220px;
+        background: #ffffff;
+        border: 1px solid var(--border-color);
+        border-radius: 10px;
+        box-shadow: 0 12px 28px rgba(0, 0, 0, 0.14);
+        padding: 6px;
+        z-index: 2500;
+        flex-direction: column;
+        gap: 2px;
+    }
+    .view-options-dropdown.open {
+        display: flex;
+    }
+    .view-option-item {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 9px 12px;
+        border: none;
+        border-radius: 6px;
+        background: transparent;
+        color: var(--text-primary);
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 500;
+        text-align: left;
+        cursor: pointer;
+        transition: background 0.15s ease;
+    }
+    .view-option-item:hover {
+        background: #f5f5f4;
+    }
+    .view-option-item:disabled {
+        opacity: 0.6;
+        cursor: wait;
+    }
+    .view-option-item i {
+        width: 16px;
+        text-align: center;
+        flex-shrink: 0;
+    }
+    .view-option-divider {
+        height: 1px;
+        background: #efefef;
+        margin: 4px 6px;
+    }
+    .view-option-item.danger {
+        color: #d44c47;
+    }
+    .view-option-item.danger:hover {
+        background: #fff5f5;
+    }
+
+    /* =========================================================
+       🎨 ESTÉTICA DISCRETA: PLANO GRATUITO / PREMIUM (SEM EMOJIS)
+       ========================================================= */
+    .nav-item.nav-locked-premium {
+        color: #9ca3af !important;
+        opacity: 0.48;
+        filter: grayscale(100%);
+        text-decoration: none !important;
+        transition: opacity 0.2s ease, background 0.2s ease, color 0.2s ease;
+    }
+    .nav-item.nav-locked-premium i {
+        color: #9ca3af !important;
+    }
+    .nav-item.nav-locked-premium:hover {
+        opacity: 0.72;
+        background: rgba(0, 0, 0, 0.035);
+        color: #6b7280 !important;
+    }
+    .plan-badge-premium {
+        background: #f1f5f9 !important;
+        color: #334155 !important;
+        border: 1px solid #cbd5e1 !important;
+        font-weight: 600 !important;
+        text-decoration: none !important;
+    }
+    .plan-badge-free {
+        background: #f3f4f6 !important;
+        color: #6b7280 !important;
+        border: 1px solid #e5e7eb !important;
+        font-weight: 500 !important;
+        text-decoration: none !important;
+    }
+    #gemmaFreemiumBanner {
+        background: #f8fafc;
+        border-top: 1px solid #e2e8f0;
+        color: #475569;
+        font-weight: 500;
+    }
+    #gemmaFreemiumBanner button {
+        background: #334155;
+        color: #ffffff;
+        font-weight: 600;
+    }
+
+    /* =========================================================
+       🎨 SELETOR DE COR PERSONALIZADA NO EDITOR QUILL
+       ========================================================= */
+    .ql-custom-color-group {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        vertical-align: middle;
+        margin-left: 2px;
+    }
+    .ql-custom-color-label {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 26px;
+        height: 24px;
+        border-radius: 4px;
+        cursor: pointer;
+        color: #444;
+        font-size: 13px;
+        font-weight: 700;
+        transition: background 0.15s ease;
+        user-select: none;
+    }
+    .ql-custom-color-label:hover {
+        background: #efefef;
+        color: #111;
+    }
+    .ql-custom-color-bar {
+        position: absolute;
+        bottom: 2px;
+        left: 4px;
+        right: 4px;
+        height: 3px;
+        border-radius: 2px;
+    }
+    .ql-custom-color-input {
+        position: absolute;
+        opacity: 0;
+        width: 100%;
+        height: 100%;
+        top: 0;
+        left: 0;
+        cursor: pointer;
+        border: none;
+        padding: 0;
+    }
+
+    /* Badge de origem nos resultados da busca global */
+    .search-origin-badge {
+        font-size: 10px;
+        font-weight: 600;
+        padding: 1px 6px;
+        border-radius: 10px;
+        margin-left: 6px;
+        vertical-align: middle;
+    }
+    .search-origin-badge.lib {
+        background: #eef6fc;
+        color: #18507a;
+    }
+    .search-origin-badge.board {
+        background: #f3f4f6;
+        color: #555;
+    }
+
     </style>
 
     <!-- =========================================================
@@ -777,34 +955,41 @@
 
     <div class="modal" id="modalView">
         <div class="modal-content">
-            <div style="padding: 15px 25px; border-bottom: 1px solid #eee; display:flex; justify-content:space-between; align-items:center;">
-                <div style="display:flex; align-items:center; gap: 10px;">
+            <div style="padding: 15px 25px; border-bottom: 1px solid #eee; display:flex; justify-content:space-between; align-items:center; gap: 12px;">
+                <div style="display:flex; align-items:center; gap: 10px; min-width: 0; flex: 1;">
                     <span id="viewTypeIcon"></span>
-                    <h2 id="viewTitle" style="font-size: 18px; font-weight:700; margin:0;"></h2>
-                    <span id="viewTagDisplay" class="tag-pill"></span>
+                    <h2 id="viewTitle" style="font-size: 18px; font-weight:700; margin:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></h2>
+                    <span id="viewTagDisplay" class="tag-pill" style="flex-shrink:0;"></span>
                 </div>
-                <button class="btn-action" onclick="fecharModalView()"><i class="fas fa-times"></i></button>
+                <div style="display:flex; align-items:center; gap: 8px; flex-shrink: 0;">
+                    <div class="view-options-wrapper" id="viewOptionsWrapper">
+                        <button class="btn-action" id="btnViewOptionsMenu" onclick="window.toggleViewOptionsMenu(event)" title="Opções" style="padding: 8px 11px;">
+                            <i class="fas fa-ellipsis-v"></i>
+                        </button>
+                        <div class="view-options-dropdown" id="viewOptionsDropdown">
+                            <button class="view-option-item" id="btnEditarNota">
+                                <i class="fas fa-pen" style="color:#37352f;"></i> Editar
+                            </button>
+                            <button class="view-option-item" id="btnCorretorFeynman" onclick="window.fecharViewOptionsMenu(); window.abrirCorretor()">
+                                <i class="fas fa-highlighter" style="color:#e67e22;"></i> Corretor Feynman
+                            </button>
+                            <button class="view-option-item" id="btnAdicionarImagensBlocos" onclick="window.fecharViewOptionsMenu(); window.adicionarImagensNosBlocos()" title="Buscar e inserir imagens relevantes ao final de cada bloco de 20 min">
+                                <i class="fas fa-images" style="color:#2383e2;"></i> Adicionar Imagens
+                            </button>
+                            <button class="view-option-item" id="btnExportarPDF" onclick="window.fecharViewOptionsMenu(); window.exportarParaPDF()" title="Salvar como Arquivo PDF">
+                                <i class="fas fa-file-pdf" style="color:#d44c47;"></i> Exportar PDF
+                            </button>
+                            <div class="view-option-divider"></div>
+                            <button class="view-option-item danger" id="btnExcluirEstudo">
+                                <i class="fas fa-trash"></i> Excluir Estudo
+                            </button>
+                        </div>
+                    </div>
+                    <button class="btn-action" onclick="fecharModalView()" title="Fechar"><i class="fas fa-times"></i></button>
+                </div>
             </div>
             
             <div id="viewContainer" style="flex:1; overflow:hidden; display:flex; flex-direction:column;"></div>
-            
-            <div style="padding: 15px; border-top: 1px solid #eee; display:flex; justify-content: space-between;">
-                 <div style="display:flex; gap:10px; flex-wrap:wrap;">
-                     <button class="btn-action" id="btnEditarNota">Editar Texto</button>
-                 <button class="btn-action" onclick="window.abrirCorretor()" style="color:#e67e22; border-color:#fadbd8; background:#fffbf0;">
-                    <i class="fas fa-highlighter"></i> Corretor Feynman
-                 </button>
-                 <button class="btn-action" id="btnAdicionarImagensBlocos" onclick="window.adicionarImagensNosBlocos()" style="color:#2383e2; border-color:#d3e5ef; background:#eef6fc;" title="Buscar e inserir imagens relevantes ao final de cada bloco de 20 min">
-                    <i class="fas fa-images"></i> Adicionar Imagens
-                 </button>
-                 <button class="btn-action" onclick="window.exportarParaPDF()" style="color:#d44c47; border-color:#ffe2dd; background:#fff5f5;" title="Salvar como Arquivo PDF">
-                    <i class="fas fa-file-pdf"></i> Exportar PDF
-                 </button>
-             </div>
-             <button class="btn-action" id="btnExcluirEstudo" style="color:#d44c47; border-color: #ffe2dd; background: #fff5f5;">
-                    <i class="fas fa-trash"></i> Excluir Estudo
-                 </button>
-            </div>
         </div>
     </div>
 
@@ -1140,8 +1325,8 @@
         </div>
 
         <div id="gemmaFreemiumBanner">
-            <span>✨ O Assistente Gemma é exclusivo do plano Premium</span>
-            <button type="button" onclick="window.mostrarModalUpgrade()">⭐ Fazer Upgrade</button>
+            <span>O Assistente Gemma é exclusivo do plano Premium</span>
+            <button type="button" onclick="window.mostrarModalUpgrade()">Fazer Upgrade</button>
         </div>
 
         <div class="gemma-chat-input-area">
@@ -1164,18 +1349,18 @@
         </div>
         
         <nav style="flex: 1 0 auto;">
-            <div class="nav-item active" id="navBoard"><i class="far fa-calendar-alt"></i> Cronograma Semanal <span class="nav-lock" style="display:none;">🔒</span></div>
-            <div class="nav-item" id="navNeuroOS" style="color: #1a5276; font-weight: 600;"><i class="fas fa-stethoscope"></i> Prontuário Neuro-OS <span class="nav-lock" style="display:none;">🔒</span></div>
-            <div class="nav-item" id="navLib"><i class="fas fa-folder-open"></i> Biblioteca de Aulas <span class="nav-lock" style="display:none;">🔒</span></div>
-            <div class="nav-item" id="navPreAula" style="color: #27ae60; font-weight: 500;"><i class="fas fa-bolt"></i> Preparação Pré-Aula <span class="nav-lock" style="display:none;">🔒</span></div>
-            <div class="nav-item" id="navResumirAudio" style="color: #16a085; font-weight: 500;"><i class="fas fa-microphone-alt"></i> Resumir Áudio <span class="nav-lock" style="display:none;">🔒</span></div>
-            <div class="nav-item" id="navAgenda"><i class="far fa-clock"></i> Agenda Diária <span class="nav-lock" style="display:none;">🔒</span></div>
-            <div class="nav-item" id="navQuizzes"><i class="fas fa-brain"></i> Meus Simulados <span class="nav-lock" style="display:none;">🔒</span></div>
-            <div class="nav-item" id="navTutorias" style="color: #d35400; font-weight: 500;"><i class="fas fa-chalkboard-teacher"></i> Tutorias PBL <span class="nav-lock" style="display:none;">🔒</span></div>
-            <div class="nav-item" id="navAnatomia" style="color: #2383e2; font-weight: 500;"><i class="fas fa-bone"></i> Desafio Anatomia <span class="nav-lock" style="display:none;">🔒</span></div>
-            <div class="nav-item" id="navSyllabus"><i class="fas fa-th-list"></i> Matriz Curricular <span class="nav-lock" style="display:none;">🔒</span></div>
-            <div class="nav-item" id="navCadernoErros" onclick="window.abrirCadernoErros()" style="color: #d44c47; font-weight: 500;"><i class="fas fa-book-dead"></i> Caderno de Erros <span class="nav-lock" style="display:none;">🔒</span></div>
-            <div class="nav-item" id="navRevisao" style="color: #8e44ad; font-weight: 500;"><i class="fas fa-history"></i> Revisão Espaçada <span class="nav-lock" style="display:none;">🔒</span></div>
+            <div class="nav-item active" id="navBoard"><i class="far fa-calendar-alt"></i> Cronograma Semanal</div>
+            <div class="nav-item" id="navNeuroOS" style="color: #1a5276; font-weight: 600;"><i class="fas fa-stethoscope"></i> Prontuário Neuro-OS</div>
+            <div class="nav-item" id="navLib"><i class="fas fa-folder-open"></i> Biblioteca de Aulas</div>
+            <div class="nav-item" id="navPreAula" style="color: #27ae60; font-weight: 500;"><i class="fas fa-bolt"></i> Preparação Pré-Aula</div>
+            <div class="nav-item" id="navResumirAudio" style="color: #16a085; font-weight: 500;"><i class="fas fa-microphone-alt"></i> Resumir Áudio</div>
+            <div class="nav-item" id="navAgenda"><i class="far fa-clock"></i> Agenda Diária</div>
+            <div class="nav-item" id="navQuizzes"><i class="fas fa-brain"></i> Meus Simulados</div>
+            <div class="nav-item" id="navTutorias" style="color: #d35400; font-weight: 500;"><i class="fas fa-chalkboard-teacher"></i> Tutorias PBL</div>
+            <div class="nav-item" id="navAnatomia" style="color: #2383e2; font-weight: 500;"><i class="fas fa-bone"></i> Desafio Anatomia</div>
+            <div class="nav-item" id="navSyllabus"><i class="fas fa-th-list"></i> Matriz Curricular</div>
+            <div class="nav-item" id="navCadernoErros" onclick="window.abrirCadernoErros()" style="color: #d44c47; font-weight: 500;"><i class="fas fa-book-dead"></i> Caderno de Erros</div>
+            <div class="nav-item" id="navRevisao" style="color: #8e44ad; font-weight: 500;"><i class="fas fa-history"></i> Revisão Espaçada</div>
             <div class="nav-item" id="navSimuladosGratuitos" style="color: #27ae60; font-weight: 500;"><i class="fas fa-gift"></i> Simulados Gratuitos</div>
         </nav>
 
@@ -1786,14 +1971,40 @@
     let allAgendaCache = [];
     let isUploadingImage = false; 
     let viewingLibraryId = null; // <--- NOVA VARIÁVEL DE CONTROLE
+    let editingLibraryId = null; // <--- ID do arquivo na biblioteca em edição
+    let editingOriginalTitle = null; // <--- Título base antes da edição (para sincronizar tudo)
+    let editingOriginalPrefix = ''; // <--- Prefixo original ([REC], [D+1], [Tutoria], etc.)
     let bibliotecaCache = [];
     let ordemMateriaAtiva = false;
-    
+    let allTasksFullCache = null; // <--- Cache completo de todos os cards (antigos + atuais) para busca
+    let allArquivosFullCache = null; // <--- Cache completo da biblioteca para busca
+    let buscaIndexCarregando = null;
 
+    function invalidarIndiceBuscaGlobal() {
+        allTasksFullCache = null;
+        allArquivosFullCache = null;
+    }
 
-    // --- CONFIGURAÇÃO QUILL 2.x + TABELA REAL (quill-table-better) ---
+    function normalizarTituloBase(titulo) {
+        return (titulo || '').replace(/\[.*?\]/g, '').trim().toLowerCase();
+    }
+
+    // --- CONFIGURAÇÃO QUILL 2.x + TABELA REAL (quill-table-better) + CORES PERSONALIZADAS ---
     // Registro do módulo de tabela — precisa ocorrer antes de criar a instância.
     Quill.register({ 'modules/table-better': QuillTableBetter }, true);
+
+    const PALETA_CORES_TEXTO = [
+        '#000000', '#37352f', '#6b7280', '#9ca3af', '#ffffff',
+        '#d44c47', '#dc2626', '#991b1b', '#e67e22', '#d97706',
+        '#ca8a04', '#448361', '#16a34a', '#0d9488', '#0284c7',
+        '#2383e2', '#1d4ed8', '#4f46e5', '#7c3aed', '#9065b0',
+        '#db2777', '#be185d', '#78350f', '#1e293b'
+    ];
+    const PALETA_CORES_FUNDO = [
+        false, '#fef08a', '#fde68a', '#fed7aa', '#fecaca',
+        '#fbcfe8', '#e9d5ff', '#ddd6fe', '#bfdbfe', '#bae6fd',
+        '#a7f3d0', '#bbf7d0', '#e5e7eb', '#f3f4f6'
+    ];
 
     const quill = new Quill('#quill-editor', {
         theme: 'snow',
@@ -1809,7 +2020,7 @@
                 container: [
                     [{ 'header': [1, 2, 3, false] }], 
                     ['bold', 'italic', 'underline', 'strike'], 
-                    [{ 'color': [] }, { 'background': [] }], 
+                    [{ 'color': PALETA_CORES_TEXTO }, { 'background': PALETA_CORES_FUNDO }], 
                     [{ 'list': 'ordered'}, { 'list': 'bullet' }], 
                     [{ 'align': [] }], 
                     ['blockquote', 'code-block'],
@@ -1826,6 +2037,63 @@
             }
         }
     });
+
+    // Injeta seletores nativos de cor livre (qualquer cor RGB/Hex) na barra do Quill
+    (function adicionarSeletorCorLivreQuill() {
+        const toolbarEl = quill.getModule('toolbar')?.container;
+        if (!toolbarEl) return;
+
+        let ultimaSelecaoCor = null;
+        quill.on('selection-change', (range) => {
+            if (range) ultimaSelecaoCor = range;
+        });
+
+        const grupoCor = document.createElement('span');
+        grupoCor.className = 'ql-formats ql-custom-color-group';
+        grupoCor.innerHTML = `
+            <label class="ql-custom-color-label" title="Cor personalizada do texto">
+                <span>A</span>
+                <span class="ql-custom-color-bar" id="qlCustomTextColorBar" style="background:#d44c47;"></span>
+                <input type="color" id="qlCustomTextColorInput" class="ql-custom-color-input" value="#d44c47">
+            </label>
+            <label class="ql-custom-color-label" title="Cor personalizada de destaque (marca-texto)">
+                <i class="fas fa-highlighter" style="font-size:11px;"></i>
+                <span class="ql-custom-color-bar" id="qlCustomBgColorBar" style="background:#fef08a;"></span>
+                <input type="color" id="qlCustomBgColorInput" class="ql-custom-color-input" value="#fef08a">
+            </label>
+        `;
+
+        const colorPickerFormat = toolbarEl.querySelector('.ql-color')?.closest('.ql-formats');
+        if (colorPickerFormat && colorPickerFormat.parentNode) {
+            colorPickerFormat.insertAdjacentElement('afterend', grupoCor);
+        } else {
+            toolbarEl.appendChild(grupoCor);
+        }
+
+        const aplicarCorQuill = (formato, hex) => {
+            quill.focus();
+            const range = quill.getSelection() || ultimaSelecaoCor;
+            if (range && range.length > 0) {
+                quill.formatText(range.index, range.length, formato, hex, 'user');
+            } else {
+                quill.format(formato, hex, 'user');
+            }
+        };
+
+        const inputTexto = grupoCor.querySelector('#qlCustomTextColorInput');
+        const barTexto = grupoCor.querySelector('#qlCustomTextColorBar');
+        inputTexto.addEventListener('input', (e) => {
+            barTexto.style.background = e.target.value;
+            aplicarCorQuill('color', e.target.value);
+        });
+
+        const inputFundo = grupoCor.querySelector('#qlCustomBgColorInput');
+        const barFundo = grupoCor.querySelector('#qlCustomBgColorBar');
+        inputFundo.addEventListener('input', (e) => {
+            barFundo.style.background = e.target.value;
+            aplicarCorQuill('background', e.target.value);
+        });
+    })();
 
     // Handler de vídeo
     quill.getModule('toolbar').addHandler('video', () => {
@@ -2690,9 +2958,8 @@
             modal.style.cssText = 'display:flex;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.65);z-index:99999;align-items:center;justify-content:center;';
             modal.innerHTML = `
                 <div style="background:white;border-radius:14px;max-width:360px;width:90%;text-align:center;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,0.25);">
-                    <div style="background:linear-gradient(135deg,#1d4ed8,#2563eb);color:white;padding:28px 24px;">
-                        <div style="font-size:2.2rem;margin-bottom:8px;">⭐</div>
-                        <h3 style="margin:0;font-size:1.2rem;">Função Premium</h3>
+                    <div style="background:linear-gradient(135deg,#334155,#1e293b);color:white;padding:26px 24px;">
+                        <h3 style="margin:0;font-size:1.15rem;font-weight:600;letter-spacing:-0.01em;">Função Premium</h3>
                     </div>
                     <div style="padding:28px 24px;">
                         <p style="color:#555;font-size:14px;line-height:1.6;margin-bottom:22px;">
@@ -2700,8 +2967,8 @@
                             Você está no plano <strong>Gratuito</strong> e tem acesso aos Simulados Gratuitos.
                         </p>
                         <button onclick="window.location.href='login.html'"
-                            style="width:100%;padding:13px;background:#2563eb;color:white;border:none;border-radius:8px;font-size:15px;font-weight:700;cursor:pointer;margin-bottom:10px;">
-                            ⭐ Ver Planos Premium
+                            style="width:100%;padding:13px;background:#334155;color:white;border:none;border-radius:8px;font-size:15px;font-weight:600;cursor:pointer;margin-bottom:10px;">
+                            Ver Planos Premium
                         </button>
                         <button onclick="document.getElementById('modalUpgradePremium').style.display='none'"
                             style="background:none;border:none;color:#aaa;text-decoration:underline;cursor:pointer;font-size:13px;">
@@ -4164,31 +4431,34 @@
 
         isPremium = autorizado && plano === "premium";
 
-        // --- Badge de plano na sidebar ---
+        // --- Badge de plano na sidebar (discreto e sem emojis) ---
         const badge = document.getElementById('headerPlanBadge');
         if (badge) {
             badge.style.display = 'inline-block';
+            badge.classList.remove('plan-badge-premium', 'plan-badge-free');
             if (isPremium) {
-                badge.textContent = assinatura.vitalicio ? '⭐ Premium Vitalício' : '⭐ Premium';
-                badge.style.cssText += 'background:#dbeafe;color:#1d4ed8;border:1px solid #bfdbfe;';
+                badge.textContent = assinatura.vitalicio ? 'Premium Vitalício' : 'Premium';
+                badge.classList.add('plan-badge-premium');
             } else {
-                badge.textContent = '🔓 Gratuito';
-                badge.style.cssText += 'background:#fef9c3;color:#92400e;border:1px solid #fde68a;';
+                badge.textContent = 'Gratuito';
+                badge.classList.add('plan-badge-free');
             }
         }
 
+        const premiumNavIds = ['navBoard','navNeuroOS','navLib','navPreAula','navResumirAudio',
+                               'navAgenda','navQuizzes','navTutorias','navAnatomia',
+                               'navSyllabus','navCadernoErros','navRevisao'];
         if (isPremium) {
-            document.querySelectorAll('.nav-lock').forEach(el => el.style.display = 'none');
+            premiumNavIds.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.classList.remove('nav-locked-premium');
+            });
             loadDataAndInit();
         } else {
-            const premiumNavIds = ['navBoard','navLib','navPreAula','navAgenda','navQuizzes',
-                                   'navTutorias','navAnatomia','navSyllabus','navCadernoErros','navRevisao'];
             premiumNavIds.forEach(id => {
                 const el = document.getElementById(id);
                 if (!el) return;
-                const lock = el.querySelector('.nav-lock');
-                if (lock) lock.style.display = 'inline';
-                el.style.opacity = '0.7';
+                el.classList.add('nav-locked-premium');
             });
 
             const metasEl = document.querySelector('.sidebar-goals');
@@ -4595,6 +4865,7 @@
                     concluido: false, criadoEm: serverTimestamp(), tipo: 'pdf' 
                 });
             }
+            invalidarIndiceBuscaGlobal();
             showFeedback("Sucesso!", false);
             loadDataAndInit();
             carregarBiblioteca();
@@ -4825,9 +5096,9 @@
     // 💾 BOTÃO SALVAR (Cria Hoje + Chama IA para Futuro)
     // =================================================================
     const executarSalvamento = async (criarRevisoesEspacadas) => {
-        const title = document.getElementById('subjectTitle').value;
-        const tag = document.getElementById('subjectTag').value || "Geral";
-        const isEditing = editingDocId !== null; 
+        const title = document.getElementById('subjectTitle').value.trim();
+        const tag = (document.getElementById('subjectTag').value || "Geral").trim();
+        const isEditing = (editingDocId !== null || editingLibraryId !== null); 
 
         if (!title) return alert("Título obrigatório");
 
@@ -4843,30 +5114,94 @@
             showFeedback("Salvando...", true); 
 
             if (isEditing) {
-                // --- MODO EDIÇÃO ---
-                // Prepara objeto de atualização
-                const updateData = {
-                    titulo: title, // Salva exatamente o que você escreveu (Ex: "Módulo 1")
-                    tag: tag.toUpperCase(),
-                    contentHTML: contentHTML
-                };
-                
-                // Se estiver no modo tutoria, garante que a flag continue lá (segurança)
-                if (isTutoriaMode) {
-                    updateData.isTutoria = true;
+                // --- MODO EDIÇÃO (Sincroniza Cronograma + Biblioteca) ---
+                const novoTituloLimpo = title.replace(/\[.*?\]/g, '').trim() || title;
+                const novaTag = tag.toUpperCase();
+                const tituloAntigoNorm = normalizarTituloBase(editingOriginalTitle || novoTituloLimpo);
+
+                const updates = [];
+
+                // 1. Atualiza o documento diretamente aberto na coleção tasks (se veio do Cronograma)
+                if (editingDocId) {
+                    const tituloComPrefixo = editingOriginalPrefix
+                        ? `${editingOriginalPrefix} ${novoTituloLimpo}`
+                        : novoTituloLimpo;
+                    const updateData = {
+                        titulo: tituloComPrefixo,
+                        tag: novaTag,
+                        contentHTML: contentHTML,
+                        geradoPorIA: false
+                    };
+                    if (isTutoriaMode) updateData.isTutoria = true;
+                    updates.push(updateDoc(doc(db, "planners", currentUID, "tasks", editingDocId), updateData));
                 }
 
-                await updateDoc(doc(db, "planners", currentUID, "tasks", editingDocId), updateData);
+                // 2. Sincroniza TODOS os cards relacionados em tasks (ex: [REC], [D+1], [D+7], [D+21], etc.)
+                const snapTasks = await getDocs(collection(db, "planners", currentUID, "tasks"));
+                snapTasks.forEach(d => {
+                    if (d.id === editingDocId) return;
+                    const td = d.data();
+                    if (normalizarTituloBase(td.titulo) !== tituloAntigoNorm) return;
+
+                    const prefixMatch = (td.titulo || '').match(/^(\[.*?\])\s*/);
+                    const prefixoCard = prefixMatch ? prefixMatch[1] : '';
+                    const novoTituloCard = prefixoCard ? `${prefixoCard} ${novoTituloLimpo}` : novoTituloLimpo;
+
+                    const patchTask = { titulo: novoTituloCard };
+                    if (td.tipo !== 'quiz') {
+                        patchTask.tag = novaTag;
+                        if (!td.geradoPorIA) {
+                            patchTask.contentHTML = contentHTML;
+                        }
+                    }
+                    updates.push(updateDoc(d.ref, patchTask));
+                });
+
+                // 3. Atualiza na Biblioteca (arquivos) — tanto se abriu pela Biblioteca quanto pelo Cronograma
+                if (editingLibraryId) {
+                    updates.push(updateDoc(doc(db, "planners", currentUID, "arquivos", editingLibraryId), {
+                        nome: novoTituloLimpo,
+                        tag: novaTag,
+                        contentHTML: contentHTML,
+                        geradoPorIA: false
+                    }));
+                }
+                const snapLib = await getDocs(collection(db, "planners", currentUID, "arquivos"));
+                snapLib.forEach(d => {
+                    if (d.id === editingLibraryId) return;
+                    if (normalizarTituloBase(d.data().nome) === tituloAntigoNorm) {
+                        updates.push(updateDoc(d.ref, {
+                            nome: novoTituloLimpo,
+                            tag: novaTag,
+                            contentHTML: contentHTML,
+                            geradoPorIA: false
+                        }));
+                    }
+                });
+
+                await Promise.all(updates);
+                invalidarIndiceBuscaGlobal();
                 
                 if (criarRevisoesEspacadas && !isTutoriaMode) {
-                    await criarRevisoesComIA(title, tag.toUpperCase(), contentHTML);
+                    await criarRevisoesComIA(novoTituloLimpo, novaTag, contentHTML);
                 } else {
-                    showFeedback("Atualizado!", false);
+                    showFeedback("Atualizado na Biblioteca e no Cronograma!", false);
                 }
                 
+                editingDocId = null;
+                editingLibraryId = null;
+                editingOriginalTitle = null;
+                editingOriginalPrefix = '';
+
                 modalEditorContent.classList.remove('editor-max'); // reseta tamanho
+                if(btnCompress) btnCompress.style.display = 'none';
+                if(btnExpand) btnExpand.style.display = 'inline-flex';
                 fecharModal();
-                loadDataAndInit(); 
+                loadDataAndInit();
+                carregarBiblioteca();
+                if(!document.getElementById('secTutorias').classList.contains('hidden')) {
+                    if(typeof carregarTutorias === 'function') carregarTutorias();
+                }
             } else {
                 // --- MODO NOVO (Criação) ---
                 const now = new Date();
@@ -4920,6 +5255,7 @@
                 modalEditorContent.classList.remove('editor-max');
                 if(btnCompress) btnCompress.style.display = 'none';
                 if(btnExpand) btnExpand.style.display = 'inline-flex';
+                invalidarIndiceBuscaGlobal();
                 fecharModal(); 
 
                 loadDataAndInit(); 
@@ -5116,24 +5452,35 @@
 
 
 
-    window.abrirArquivoBiblioteca = (fileData) => {
-        viewingLibraryId = fileData.id; // <--- GUARDA O ID DO ARQUIVO
-        editingDocId = null; // GARANTE QUE NÃO É TAREFA
+    // --- CONTROLE DO MENU 3 PONTINHOS NO VISUALIZADOR ---
+    window.toggleViewOptionsMenu = (e) => {
+        if (e) e.stopPropagation();
+        const dd = document.getElementById('viewOptionsDropdown');
+        if (dd) dd.classList.toggle('open');
+    };
+    window.fecharViewOptionsMenu = () => {
+        const dd = document.getElementById('viewOptionsDropdown');
+        if (dd) dd.classList.remove('open');
+    };
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('#viewOptionsWrapper')) {
+            window.fecharViewOptionsMenu();
+        }
+    });
 
-        const container = document.getElementById('viewContainer');
-        const btnEdit = document.getElementById('btnEditarNota');
-        const btnExcluir = document.getElementById('btnExcluirEstudo');
-        
-    document.getElementById('viewTitle').textContent = fileData.nome;
-    document.getElementById('viewTagDisplay').textContent = fileData.tag;
-    document.getElementById('modalView').style.display = 'flex';
+    function mostrarOpcoesVisualizadorUnificadas(exibirMenu) {
+        const wrapper = document.getElementById('viewOptionsWrapper');
+        if (wrapper) wrapper.style.display = exibirMenu ? 'inline-flex' : 'none';
+        window.fecharViewOptionsMenu();
+        if (exibirMenu) {
+            ['btnEditarNota', 'btnCorretorFeynman', 'btnAdicionarImagensBlocos', 'btnExportarPDF', 'btnExcluirEstudo'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.style.display = 'flex';
+            });
+        }
+    }
 
-    if (fileData.tipo === 'pdf') {
-        document.getElementById('viewTypeIcon').innerHTML = '<i class="far fa-file-pdf" style="color:#d44c47; font-size:20px;"></i>';
-        btnEdit.style.display = 'none';
-        btnExcluir.style.display = 'block'; 
-        
-        // NOVO VISUALIZADOR COM BARRA DE FERRAMENTAS
+    function renderizarVisualizadorPDF(container, url) {
         container.innerHTML = `
             <div class="pdf-toolbar">
                 <div style="display:flex; align-items:center; gap:10px;">
@@ -5164,11 +5511,24 @@
                     <div id="text-layer" class="textLayer"></div>
                 </div>
             </div>`;
-        initPDF(fileData.url);
-    } else {
+        initPDF(url);
+    }
+
+    window.abrirArquivoBiblioteca = (fileData) => {
+        viewingLibraryId = fileData.id; // <--- GUARDA O ID DO ARQUIVO
+        editingDocId = null; // GARANTE QUE NÃO É TAREFA
+
+        const container = document.getElementById('viewContainer');
+        document.getElementById('viewTitle').textContent = (fileData.nome || '').trim();
+        document.getElementById('viewTagDisplay').textContent = fileData.tag || 'GERAL';
+        document.getElementById('modalView').style.display = 'flex';
+        mostrarOpcoesVisualizadorUnificadas(true);
+
+        if (fileData.tipo === 'pdf') {
+            document.getElementById('viewTypeIcon').innerHTML = '<i class="far fa-file-pdf" style="color:#d44c47; font-size:20px;"></i>';
+            renderizarVisualizadorPDF(container, fileData.url);
+        } else {
             document.getElementById('viewTypeIcon').innerHTML = '<i class="far fa-file-alt" style="color:#2383e2; font-size:20px;"></i>';
-            btnEdit.style.display = 'none'; 
-            btnExcluir.style.display = 'block'; 
             renderQuillContent(container, fileData);
         }
     };
@@ -5178,94 +5538,126 @@
         if(!data) {
             const d = await getDoc(doc(db, "planners", currentUID, "tasks", id));
             if(!d.exists()) return;
-            data = d.data();
+            data = { id: d.id, ...d.data() };
         }
-        document.getElementById('viewTitle').textContent = data.titulo.replace(/\[.*?\]/, '');
-        document.getElementById('viewTagDisplay').textContent = data.tag;
+        document.getElementById('viewTitle').textContent = (data.titulo || '').replace(/\[.*?\]/g, '').trim();
+        document.getElementById('viewTagDisplay').textContent = data.tag || 'GERAL';
         const container = document.getElementById('viewContainer');
-        const btnEdit = document.getElementById('btnEditarNota');
-        const btnExcluir = document.getElementById('btnExcluirEstudo');
-        
+
         document.getElementById('modalView').style.display = 'flex';
-        editingDocId = id; 
+        editingDocId = id;
         viewingLibraryId = null; // <--- LIMPA ID DA BIBLIOTECA
+        mostrarOpcoesVisualizadorUnificadas(true);
 
-            document.getElementById('modalView').style.display = 'flex';
-    editingDocId = id; 
-
-
-    if (data.pdfUrl) {
-        document.getElementById('viewTypeIcon').innerHTML = '<i class="far fa-file-pdf" style="color:#d44c47; font-size:20px;"></i>';
-        btnEdit.style.display = 'none';
-        btnExcluir.style.display = 'block';
-        
-        container.innerHTML = `
-            <div class="pdf-toolbar">
-                <div style="display:flex; align-items:center; gap:10px;">
-                    <button class="btn-action" onclick="window.prevPage()">◀</button>
-                    <span>Pg <span id="page_num">1</span> / <span id="page_count">--</span></span>
-                    <button class="btn-action" onclick="window.nextPage()">▶</button>
-                </div>
-                <div style="display:flex; align-items:center; gap:5px;">
-                    <button class="btn-action" onclick="window.zoomOut()"><i class="fas fa-search-minus"></i></button>
-                    <button class="btn-action" onclick="window.zoomIn()"><i class="fas fa-search-plus"></i></button>
-                </div>
-                <div class="ai-controls">
-                    <span style="font-size:11px; color:#ddd;">IA:</span>
-                    <input type="number" id="startPage" class="ai-input" placeholder="Início">
-                    <span style="color:#ddd">-</span>
-                    <input type="number" id="endPage" class="ai-input" placeholder="Fim">
-                    <button class="btn-action btn-primary" id="btnMapearCapitulo" style="padding: 4px 8px; font-size: 11px;" title="Mapear Conceitos">
-                        <i class="fas fa-robot"></i>
-                    </button>
-                    <button class="btn-action" id="btnResumirPDF" style="background:#27ae60; color:white; border:none; padding: 4px 8px; font-size: 11px;" title="Resumir PDF">
-                        <i class="fas fa-file-signature"></i>
-                    </button>
-                </div>
-            </div>
-            <div id="pdf-wrapper">
-                <div id="page-container">
-                    <canvas id="the-canvas"></canvas>
-                    <div id="text-layer" class="textLayer"></div>
-                </div>
-            </div>`;
-        initPDF(data.pdfUrl);
-    } else {
+        if (data.pdfUrl) {
+            document.getElementById('viewTypeIcon').innerHTML = '<i class="far fa-file-pdf" style="color:#d44c47; font-size:20px;"></i>';
+            renderizarVisualizadorPDF(container, data.pdfUrl);
+        } else {
             document.getElementById('viewTypeIcon').innerHTML = '<i class="far fa-file-alt" style="color:#2383e2; font-size:20px;"></i>';
-            btnEdit.style.display = 'block';
-            btnExcluir.style.display = 'block';
             renderQuillContent(container, data);
         }
     };
 
-    // --- FUNÇÃO DO BOTÃO EDITAR ---
+    // --- FUNÇÃO UNIFICADA DO BOTÃO EDITAR (Cronograma + Biblioteca, Texto + PDF) ---
     document.getElementById('btnEditarNota').onclick = async () => {
-        if (!editingDocId) return;
-        const refDoc = doc(db, "planners", currentUID, "tasks", editingDocId);
-        const snap = await getDoc(refDoc);
-        if (!snap.exists()) return alert("Documento não encontrado");
-        
-        const data = snap.data();
-        
-        // Detecta se é tutoria pela flag no banco
+        window.fecharViewOptionsMenu();
+        if (!editingDocId && !viewingLibraryId) return;
+
+        let data = null;
+        let ehPDF = false;
+
+        if (editingDocId) {
+            const refDoc = doc(db, "planners", currentUID, "tasks", editingDocId);
+            const snap = await getDoc(refDoc);
+            if (!snap.exists()) return alert("Documento não encontrado");
+            data = snap.data();
+            ehPDF = Boolean(data.pdfUrl || data.tipo === 'pdf');
+            editingLibraryId = null;
+            const prefixMatch = (data.titulo || '').match(/^(\[.*?\])\s*/);
+            editingOriginalPrefix = prefixMatch ? prefixMatch[1] : '';
+            editingOriginalTitle = (data.titulo || '').replace(/\[.*?\]/g, '').trim();
+        } else if (viewingLibraryId) {
+            const refLib = doc(db, "planners", currentUID, "arquivos", viewingLibraryId);
+            const snap = await getDoc(refLib);
+            if (!snap.exists()) return alert("Arquivo não encontrado na biblioteca");
+            data = snap.data();
+            ehPDF = Boolean(data.tipo === 'pdf' || data.url);
+            editingLibraryId = viewingLibraryId;
+            editingOriginalPrefix = '';
+            editingOriginalTitle = (data.nome || '').trim();
+        }
+
+        // Se for PDF, permite editar Título e Matéria e sincroniza Biblioteca + Cronograma
+        if (ehPDF) {
+            const novoTitulo = prompt("Novo título do PDF:", editingOriginalTitle);
+            if (!novoTitulo || !novoTitulo.trim()) return;
+            const novaTag = prompt("Matéria (Tag):", data.tag || "GERAL");
+            if (!novaTag || !novaTag.trim()) return;
+
+            const tituloLimpo = novoTitulo.trim();
+            const tagLimpa = novaTag.trim().toUpperCase();
+            const tituloAntigoNorm = normalizarTituloBase(editingOriginalTitle);
+
+            showFeedback("Atualizando PDF...", true);
+            try {
+                const updates = [];
+                if (editingDocId) {
+                    const tituloComPref = editingOriginalPrefix ? `${editingOriginalPrefix} ${tituloLimpo}` : tituloLimpo;
+                    updates.push(updateDoc(doc(db, "planners", currentUID, "tasks", editingDocId), {
+                        titulo: tituloComPref,
+                        tag: tagLimpa
+                    }));
+                }
+                if (editingLibraryId) {
+                    updates.push(updateDoc(doc(db, "planners", currentUID, "arquivos", editingLibraryId), {
+                        nome: tituloLimpo,
+                        tag: tagLimpa
+                    }));
+                }
+                const snapTasks = await getDocs(collection(db, "planners", currentUID, "tasks"));
+                snapTasks.forEach(d => {
+                    if (d.id === editingDocId) return;
+                    const td = d.data();
+                    if (normalizarTituloBase(td.titulo) === tituloAntigoNorm) {
+                        const pm = (td.titulo || '').match(/^(\[.*?\])\s*/);
+                        const pref = pm ? pm[1] : '';
+                        updates.push(updateDoc(d.ref, {
+                            titulo: pref ? `${pref} ${tituloLimpo}` : tituloLimpo,
+                            tag: td.tipo === 'quiz' ? td.tag : tagLimpa
+                        }));
+                    }
+                });
+                const snapLib = await getDocs(collection(db, "planners", currentUID, "arquivos"));
+                snapLib.forEach(d => {
+                    if (d.id === editingLibraryId) return;
+                    if (normalizarTituloBase(d.data().nome) === tituloAntigoNorm) {
+                        updates.push(updateDoc(d.ref, { nome: tituloLimpo, tag: tagLimpa }));
+                    }
+                });
+                await Promise.all(updates);
+                invalidarIndiceBuscaGlobal();
+                document.getElementById('viewTitle').textContent = tituloLimpo;
+                document.getElementById('viewTagDisplay').textContent = tagLimpa;
+                showFeedback("✅ PDF atualizado na Biblioteca e no Cronograma!", false);
+                loadDataAndInit();
+                carregarBiblioteca();
+            } catch (err) {
+                console.error(err);
+                showFeedback("Erro ao atualizar PDF.", false);
+            }
+            return;
+        }
+
+        // Edição de estudo em texto (Quill)
         if (data.isTutoria === true) {
             isTutoriaMode = true;
-            document.getElementById('btnSalvar').textContent = "Salvar Tutoria";
-            // Se for tutoria, carrega o título puro (Ex: "Módulo 1")
-            document.getElementById('subjectTitle').value = data.titulo;
+            document.getElementById('subjectTitle').value = editingOriginalTitle;
         } else {
             isTutoriaMode = false;
-            document.getElementById('btnSalvar').textContent = "Salvar Alterações";
-            // Se for estudo normal, remove o [REC] visualmente
-            document.getElementById('subjectTitle').value = data.titulo.replace(/\[.*?\]/, '').trim();
+            document.getElementById('subjectTitle').value = editingOriginalTitle;
         }
 
         document.getElementById('subjectTag').value = data.tag || '';
-
-        // ⚠️ CORREÇÃO: dangerouslyPasteHTML usa setContents internamente, que a
-        // documentação do quill-table-better avisa explicitamente que QUEBRA a
-        // exibição de tabelas reais. Usamos convert + updateContents (editor
-        // está vazio aqui, então não precisa de retain — insere desde o início).
         carregarConteudoNoEditor(data.contentHTML || '');
 
         if (isTutoriaMode) {
@@ -5285,6 +5677,7 @@
 
     // --- FUNÇÃO DO BOTÃO EXCLUIR ESTUDO (VERSÃO HÍBRIDA: TAREFA + ARQUIVO) ---
     document.getElementById('btnExcluirEstudo').onclick = async () => {
+        window.fecharViewOptionsMenu();
         // Verifica se tem algo aberto (seja tarefa ou arquivo da lib)
         if (!editingDocId && !viewingLibraryId) return;
         
@@ -5348,6 +5741,7 @@
 
             await Promise.all(deletions);
 
+            invalidarIndiceBuscaGlobal();
             showFeedback("✅ Tudo excluído com sucesso!", false);
             
             // Reseta variáveis e fecha
@@ -5810,7 +6204,10 @@
     document.getElementById('btnNovoAssunto').onclick = () => {
         if (!isPremium) { mostrarModalUpgrade(); return; }
         isTutoriaMode = false; // Garante que é estudo normal
-        editingDocId = null; 
+        editingDocId = null;
+        editingLibraryId = null;
+        editingOriginalTitle = null;
+        editingOriginalPrefix = ''; 
         document.getElementById('subjectTitle').value = '';
         document.getElementById('subjectTag').value = '';
         quill.setText(''); 
@@ -5829,6 +6226,9 @@
     document.getElementById('btnNovaTutoria').onclick = () => {
         isTutoriaMode = true; // <--- Ativa modo tutoria
         editingDocId = null;
+        editingLibraryId = null;
+        editingOriginalTitle = null;
+        editingOriginalPrefix = '';
         document.getElementById('subjectTitle').value = '';
         document.getElementById('subjectTag').value = 'TUTORIA'; // Tag padrão sugestiva
         quill.setText('');
@@ -6313,7 +6713,7 @@
         }
     };
 
-        window.abrirQuizPlayer = (titulo, htmlContent) => {
+    window.abrirQuizPlayer = (titulo, htmlContent) => {
         document.getElementById('viewTitle').textContent = titulo;
         document.getElementById('viewTagDisplay').textContent = "Simulado";
         // Ícone de cérebro no modal
@@ -6322,9 +6722,10 @@
         const container = document.getElementById('viewContainer');
         container.innerHTML = `<div style="padding:20px; overflow-y:auto; background:#fcfcfc;">${htmlContent}</div>`;
         
-        // Esconde botões de edição de texto
-        document.getElementById('btnEditarNota').style.display = 'none';
-        document.getElementById('btnExcluirEstudo').style.display = 'none'; 
+        // Oculta o menu de ações (Editar, Corretor Feynman, Adicionar Imagens, Exportar PDF, Excluir) nos Simulados e Simulados de Anatomia
+        editingDocId = null;
+        viewingLibraryId = null;
+        mostrarOpcoesVisualizadorUnificadas(false);
         
         document.getElementById('modalView').style.display = 'flex';
     };
@@ -7019,56 +7420,260 @@
 
 
     // ============================================================
-    // 🔍 BUSCA GLOBAL INSTANTÂNEA
+    // 🔍 BUSCA GLOBAL INTELIGENTE (Biblioteca + Todos os Cards + Acentos + Fuzzy)
     // ============================================================
 
-    window.realizarBusca = (termo) => {
+    function normalizarTextoBusca(str) {
+        return (str || '')
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase()
+            .replace(/[^a-z0-9\s]/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+    }
+
+    function distanciaDamerauLevenshtein(a, b) {
+        const m = a.length, n = b.length;
+        if (m === 0) return n;
+        if (n === 0) return m;
+        const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+        for (let i = 0; i <= m; i++) dp[i][0] = i;
+        for (let j = 0; j <= n; j++) dp[0][j] = j;
+        for (let i = 1; i <= m; i++) {
+            for (let j = 1; j <= n; j++) {
+                const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+                dp[i][j] = Math.min(
+                    dp[i - 1][j] + 1,
+                    dp[i][j - 1] + 1,
+                    dp[i - 1][j - 1] + cost
+                );
+                if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+                    dp[i][j] = Math.min(dp[i][j], dp[i - 2][j - 2] + 1);
+                }
+            }
+        }
+        return dp[m][n];
+    }
+
+    function calcularScoreBusca(queryNorm, tituloOrig, tagOrig) {
+        if (!queryNorm) return 0;
+        const tituloNorm = normalizarTextoBusca(tituloOrig);
+        const tagNorm = normalizarTextoBusca(tagOrig);
+        const textoAlvo = `${tituloNorm} ${tagNorm}`.trim();
+        if (!textoAlvo) return 0;
+
+        // Match exato de frase normalizada (ignora acentos/maiúsculas)
+        if (tituloNorm.includes(queryNorm)) return 100 - Math.min(20, tituloNorm.indexOf(queryNorm));
+        if (tagNorm.includes(queryNorm)) return 85;
+
+        const tokensQuery = queryNorm.split(' ').filter(Boolean);
+        const palavrasAlvo = textoAlvo.split(' ').filter(Boolean);
+        if (tokensQuery.length === 0 || palavrasAlvo.length === 0) return 0;
+
+        let scoreTotal = 0;
+        for (const tk of tokensQuery) {
+            let melhorTokenScore = 0;
+
+            if (tituloNorm.includes(tk)) {
+                melhorTokenScore = 70;
+            } else if (tagNorm.includes(tk)) {
+                melhorTokenScore = 60;
+            } else {
+                const maxErros = tk.length <= 3 ? 1 : (tk.length <= 6 ? 1 : (tk.length <= 9 ? 2 : 3));
+                for (const pal of palavrasAlvo) {
+                    if (pal.startsWith(tk)) {
+                        melhorTokenScore = Math.max(melhorTokenScore, 65);
+                        break;
+                    }
+                    // Compara com a palavra inteira e com o prefixo de mesmo tamanho (útil enquanto o usuário digita)
+                    const candidatos = [pal];
+                    if (pal.length > tk.length && tk.length >= 3) {
+                        candidatos.push(pal.slice(0, tk.length));
+                        candidatos.push(pal.slice(0, tk.length + 1));
+                    }
+                    for (const cand of candidatos) {
+                        if (Math.abs(cand.length - tk.length) > maxErros) continue;
+                        const dist = distanciaDamerauLevenshtein(tk, cand);
+                        if (dist <= maxErros) {
+                            const s = Math.max(20, 55 - dist * 14);
+                            if (s > melhorTokenScore) melhorTokenScore = s;
+                        }
+                    }
+                }
+            }
+
+            if (melhorTokenScore === 0) return 0; // Todos os termos digitados precisam casar (exato ou aproximado)
+            scoreTotal += melhorTokenScore;
+        }
+        return scoreTotal / tokensQuery.length;
+    }
+
+    function destacarTextoSemAcento(textoOriginal, termoOriginal) {
+        const escapeHtml = (s) => (s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const tokens = normalizarTextoBusca(termoOriginal).split(' ').filter(t => t.length >= 2);
+        if (tokens.length === 0) return escapeHtml(textoOriginal);
+
+        // Mapeia cada caractere original para sua versão normalizada mantendo índices
+        const mapa = [];
+        let normStr = '';
+        for (let i = 0; i < textoOriginal.length; i++) {
+            const chNorm = textoOriginal[i].normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+            for (let k = 0; k < chNorm.length; k++) {
+                mapa.push(i);
+                normStr += chNorm[k];
+            }
+        }
+
+        const marcado = new Array(textoOriginal.length).fill(false);
+        tokens.forEach(tk => {
+            let pos = normStr.indexOf(tk);
+            while (pos !== -1) {
+                for (let j = pos; j < pos + tk.length && j < mapa.length; j++) {
+                    marcado[mapa[j]] = true;
+                }
+                pos = normStr.indexOf(tk, pos + tk.length);
+            }
+        });
+
+        let out = '';
+        let emHighlight = false;
+        for (let i = 0; i < textoOriginal.length; i++) {
+            if (marcado[i] && !emHighlight) {
+                out += '<span class="search-highlight">';
+                emHighlight = true;
+            } else if (!marcado[i] && emHighlight) {
+                out += '</span>';
+                emHighlight = false;
+            }
+            out += escapeHtml(textoOriginal[i]);
+        }
+        if (emHighlight) out += '</span>';
+        return out;
+    }
+
+    async function garantirIndiceBuscaGlobal() {
+        if (!currentUID) return;
+        if (allTasksFullCache !== null && allArquivosFullCache !== null) return;
+        if (buscaIndexCarregando) {
+            await buscaIndexCarregando;
+            return;
+        }
+        buscaIndexCarregando = (async () => {
+            try {
+                const [snapTasks, snapArq] = await Promise.all([
+                    getDocs(collection(db, "planners", currentUID, "tasks")),
+                    getDocs(collection(db, "planners", currentUID, "arquivos"))
+                ]);
+                const tasksList = [];
+                snapTasks.forEach(d => tasksList.push({ id: d.id, ...d.data() }));
+                const arqList = [];
+                snapArq.forEach(d => arqList.push({ id: d.id, ...d.data() }));
+                allTasksFullCache = tasksList;
+                allArquivosFullCache = arqList;
+            } catch (err) {
+                console.warn("Erro ao carregar índice completo de busca:", err);
+                allTasksFullCache = allTasksCache || [];
+                allArquivosFullCache = bibliotecaCache || [];
+            } finally {
+                buscaIndexCarregando = null;
+            }
+        })();
+        await buscaIndexCarregando;
+    }
+
+    let buscaSeqId = 0;
+    window.realizarBusca = async (termo) => {
         const resultsContainer = document.getElementById('searchResults');
         const btnLimpar = document.getElementById('btnLimparBusca');
         
-        if (!termo || termo.length < 2) {
+        if (!termo || termo.trim().length < 2) {
             resultsContainer.style.display = 'none';
             btnLimpar.style.display = 'none';
             return;
         }
 
         btnLimpar.style.display = 'block';
-        const termLower = termo.toLowerCase();
+        const seqAtual = ++buscaSeqId;
 
-        // Filtra no Cache Local
-        const resultados = allTasksCache.filter(t => {
-            const titulo = (t.titulo || '').toLowerCase();
-            const tag = (t.tag || '').toLowerCase();
-            return titulo.includes(termLower) || tag.includes(termLower);
+        if (allTasksFullCache === null || allArquivosFullCache === null) {
+            resultsContainer.innerHTML = `<div style="padding:14px; text-align:center; color:#888; font-size:13px;"><i class="fas fa-spinner fa-spin"></i> Buscando na biblioteca e histórico...</div>`;
+            resultsContainer.style.display = 'block';
+            await garantirIndiceBuscaGlobal();
+            if (seqAtual !== buscaSeqId) return; // Descarta se o usuário já digitou algo mais recente
+        }
+
+        const queryNorm = normalizarTextoBusca(termo);
+        const candidatos = [];
+
+        // 1. Itens da Biblioteca
+        (allArquivosFullCache || []).forEach(a => {
+            const score = calcularScoreBusca(queryNorm, a.nome || '', a.tag || '');
+            if (score > 0) {
+                candidatos.push({
+                    origem: 'lib',
+                    score: score + 2, // Leve prioridade à biblioteca em empate exato
+                    titulo: a.nome || 'Sem título',
+                    tag: a.tag || 'Geral',
+                    data: a.data || 0,
+                    tipo: a.tipo || 'texto',
+                    raw: a
+                });
+            }
         });
+
+        // 2. Todos os cards do Cronograma (antigos, atuais e futuros)
+        (allTasksFullCache || []).forEach(t => {
+            const score = calcularScoreBusca(queryNorm, t.titulo || '', t.tag || '');
+            if (score > 0) {
+                candidatos.push({
+                    origem: 'board',
+                    score,
+                    titulo: t.titulo || 'Sem título',
+                    tag: t.tag || 'Geral',
+                    data: t.targetDate || 0,
+                    tipo: t.tipo || 'texto',
+                    raw: t
+                });
+            }
+        });
+
+        candidatos.sort((a, b) => (b.score - a.score) || ((b.data || 0) - (a.data || 0)));
 
         resultsContainer.innerHTML = '';
 
-        if (resultados.length === 0) {
+        if (candidatos.length === 0) {
             resultsContainer.innerHTML = `<div style="padding:15px; text-align:center; color:#999; font-size:13px;">Nenhum resultado para "${termo}"</div>`;
         } else {
-            // Mostra até 10 resultados
-            resultados.slice(0, 10).forEach(t => {
+            candidatos.slice(0, 20).forEach(item => {
                 const div = document.createElement('div');
                 div.className = 'search-item';
                 div.onclick = () => {
-                    window.abrirItem(t.id); // Abre o item
-                    window.limparBusca();   // Limpa a busca
+                    if (item.origem === 'lib') {
+                        window.abrirArquivoBiblioteca(item.raw);
+                    } else if (item.tipo === 'quiz') {
+                        window.abrirQuizPlayer(item.titulo, item.raw.contentHTML || '');
+                    } else {
+                        window.abrirItem(item.raw.id);
+                    }
+                    window.limparBusca();
                 };
 
-                const data = new Date(t.targetDate).toLocaleDateString('pt-BR');
-                let icone = t.tipo === 'pdf' ? '<i class="far fa-file-pdf"></i>' : '<i class="far fa-file-alt"></i>';
-                if(t.tipo === 'quiz') icone = '<i class="fas fa-brain"></i>';
+                const dataFmt = item.data ? new Date(item.data).toLocaleDateString('pt-BR') : '—';
+                let icone = item.tipo === 'pdf' ? '<i class="far fa-file-pdf" style="color:#d44c47;"></i>' : '<i class="far fa-file-alt" style="color:#2383e2;"></i>';
+                if (item.tipo === 'quiz') icone = '<i class="fas fa-brain" style="color:#9065b0;"></i>';
 
-                // Realça o texto encontrado
-                const regex = new RegExp(`(${termo})`, 'gi');
-                const tituloHighlight = t.titulo.replace(regex, '<span class="search-highlight">$1</span>');
+                const badgeOrigem = item.origem === 'lib'
+                    ? '<span class="search-origin-badge lib">Biblioteca</span>'
+                    : '<span class="search-origin-badge board">Cronograma</span>';
+
+                const tituloHighlight = destacarTextoSemAcento(item.titulo, termo);
 
                 div.innerHTML = `
-                    <div class="search-title">${icone} ${tituloHighlight}</div>
+                    <div class="search-title">${icone} ${tituloHighlight}${badgeOrigem}</div>
                     <div class="search-meta">
-                        <span>${t.tag || 'Geral'}</span>
-                        <span>${data}</span>
+                        <span>${item.tag}</span>
+                        <span>${dataFmt}</span>
                     </div>
                 `;
                 resultsContainer.appendChild(div);
@@ -7784,42 +8389,94 @@
                 return;
             }
 
-            // 2. Persiste o novo HTML com imagens no Firestore (Tarefa + Biblioteca + Cache Local)
+            // 2. Persiste o novo HTML com imagens no Firestore (Sincronização completa: Biblioteca <-> Cronograma Semanal)
             const novoHTML = editorEl.innerHTML;
             const tituloBase = (document.getElementById('viewTitle').textContent || '').replace(/\[.*?\]/g, '').trim();
+            const tituloBaseNorm = normalizarTituloBase(tituloBase);
+            const syncUpdates = [];
+            const tasksAtualizadasIds = new Set();
+            const libAtualizadasIds = new Set();
 
+            // 2a. Atualiza o documento diretamente aberto
             if (editingDocId) {
-                await updateDoc(doc(db, "planners", currentUID, "tasks", editingDocId), {
+                tasksAtualizadasIds.add(editingDocId);
+                syncUpdates.push(updateDoc(doc(db, "planners", currentUID, "tasks", editingDocId), {
                     contentHTML: novoHTML,
                     geradoPorIA: false
-                });
-                const itemCache = allTasksCache.find(t => t.id === editingDocId);
-                if (itemCache) {
-                    itemCache.contentHTML = novoHTML;
-                    itemCache.geradoPorIA = false;
-                }
+                }));
+            }
+            if (viewingLibraryId) {
+                libAtualizadasIds.add(viewingLibraryId);
+                syncUpdates.push(updateDoc(doc(db, "planners", currentUID, "arquivos", viewingLibraryId), {
+                    contentHTML: novoHTML,
+                    geradoPorIA: false
+                }));
             }
 
-            if (viewingLibraryId) {
-                await updateDoc(doc(db, "planners", currentUID, "arquivos", viewingLibraryId), {
-                    contentHTML: novoHTML,
-                    geradoPorIA: false
-                });
-                const arqCache = bibliotecaCache.find(a => a.id === viewingLibraryId);
-                if (arqCache) {
-                    arqCache.contentHTML = novoHTML;
-                    arqCache.geradoPorIA = false;
-                }
-            } else if (tituloBase) {
-                const qLib = query(collection(db, "planners", currentUID, "arquivos"));
-                const snapLib = await getDocs(qLib);
-                const updatesLib = [];
-                snapLib.forEach(d => {
-                    if ((d.data().nome || '').trim() === tituloBase) {
-                        updatesLib.push(updateDoc(d.ref, { contentHTML: novoHTML, geradoPorIA: false }));
+            // 2b. Sincroniza TODOS os cards correspondentes no Cronograma (independente de ter iniciado pela Biblioteca ou pelo Cronograma)
+            if (tituloBaseNorm) {
+                const snapTasksSync = await getDocs(collection(db, "planners", currentUID, "tasks"));
+                snapTasksSync.forEach(d => {
+                    if (tasksAtualizadasIds.has(d.id)) return;
+                    const td = d.data();
+                    if (td.tipo === 'quiz' || td.tipo === 'pdf' || td.pdfUrl) return;
+                    if (normalizarTituloBase(td.titulo) === tituloBaseNorm && !td.geradoPorIA) {
+                        tasksAtualizadasIds.add(d.id);
+                        syncUpdates.push(updateDoc(d.ref, {
+                            contentHTML: novoHTML,
+                            geradoPorIA: false
+                        }));
                     }
                 });
-                if (updatesLib.length > 0) await Promise.all(updatesLib);
+
+                // 2c. Sincroniza TODOS os arquivos correspondentes na Biblioteca
+                const snapLibSync = await getDocs(collection(db, "planners", currentUID, "arquivos"));
+                snapLibSync.forEach(d => {
+                    if (libAtualizadasIds.has(d.id)) return;
+                    const ad = d.data();
+                    if (ad.tipo === 'pdf') return;
+                    if (normalizarTituloBase(ad.nome) === tituloBaseNorm) {
+                        libAtualizadasIds.add(d.id);
+                        syncUpdates.push(updateDoc(d.ref, {
+                            contentHTML: novoHTML,
+                            geradoPorIA: false
+                        }));
+                    }
+                });
+            }
+
+            if (syncUpdates.length > 0) {
+                await Promise.all(syncUpdates);
+            }
+
+            // 2d. Atualiza os caches locais em memória imediatamente
+            allTasksCache.forEach(t => {
+                if (tasksAtualizadasIds.has(t.id)) {
+                    t.contentHTML = novoHTML;
+                    t.geradoPorIA = false;
+                }
+            });
+            bibliotecaCache.forEach(a => {
+                if (libAtualizadasIds.has(a.id)) {
+                    a.contentHTML = novoHTML;
+                    a.geradoPorIA = false;
+                }
+            });
+            if (Array.isArray(allTasksFullCache)) {
+                allTasksFullCache.forEach(t => {
+                    if (tasksAtualizadasIds.has(t.id)) {
+                        t.contentHTML = novoHTML;
+                        t.geradoPorIA = false;
+                    }
+                });
+            }
+            if (Array.isArray(allArquivosFullCache)) {
+                allArquivosFullCache.forEach(a => {
+                    if (libAtualizadasIds.has(a.id)) {
+                        a.contentHTML = novoHTML;
+                        a.geradoPorIA = false;
+                    }
+                });
             }
 
             showFeedback(`✅ ${totalImagensInseridas} imagens clínicas auditadas (3.5 + 3.1 + Gemma 4) e salvas!`, false);
