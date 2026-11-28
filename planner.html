@@ -12,6 +12,7 @@
     <script src="https://cdn.jsdelivr.net/npm/quill@2/dist/quill.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/quill-table-better@1/dist/quill-table-better.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <script>pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';</script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
@@ -434,7 +435,7 @@
 
     
     /* =========================================================
-       💬 CHATBOT GEMMA 4 (FLUTUANTE / VITRINE FREEMIUM)
+       💬 ASSISTENTE DE ESTUDOS (FLUTUANTE)
        ========================================================= */
     #btnFloatingGemmaChat {
         position: fixed;
@@ -1172,7 +1173,7 @@
             <div class="feynman-audio-studio">
                 <div>
                     <div style="font-size:13px; font-weight:700; color:#d35400;">
-                        <i class="fas fa-headset"></i> Modo Feynman Native Audio (Tempo Real · Gemini 2.5 Flash)
+                        <i class="fas fa-headset"></i> Modo Feynman por Áudio (Tempo Real)
                     </div>
                     <div class="feynman-live-status" id="feynmanLiveStatus">
                         <span class="feynman-pulse-dot" id="feynmanPulseDot"></span>
@@ -1192,7 +1193,7 @@
             
             <div class="editor-body" style="padding: 20px; flex:1; display:flex; gap:20px; overflow:hidden; flex-direction: row;">
                 <div style="flex:1; display:flex; flex-direction:column;">
-                    <label style="font-size:12px; font-weight:700; color:#666; margin-bottom:8px;">TEXTO REFERÊNCIA (GEMINI/AULA)</label>
+                    <label style="font-size:12px; font-weight:700; color:#666; margin-bottom:8px;">TEXTO REFERÊNCIA (AULA)</label>
                     <textarea id="textoReferencia" placeholder="Cole aqui o resumo correto da aula..." style="flex:1; padding:15px; border:1px solid #ddd; border-radius:8px; resize:none; font-size:13px; line-height:1.5; font-family: 'Inter', sans-serif;"></textarea>
                 </div>
 
@@ -1292,9 +1293,9 @@
 
     
         <!-- =========================================================
-         💬 WIDGET FLUTUANTE: CHATBOT GEMMA 4 (FREEMIUM / VIP)
+         💬 WIDGET FLUTUANTE: ASSISTENTE DE ESTUDOS
          ========================================================= -->
-    <button id="btnFloatingGemmaChat" onclick="window.toggleGemmaChat()" title="Assistente Médico Gemma 4">
+    <button id="btnFloatingGemmaChat" onclick="window.toggleGemmaChat()" title="Preceptor IA">
         <i class="fas fa-brain"></i>
     </button>
 
@@ -1303,7 +1304,7 @@
             <div class="gemma-chat-header-info">
                 <i class="fas fa-brain" style="font-size:18px;"></i>
                 <div>
-                    <div style="font-weight:700; font-size:14px;">Assistente Gemma 4</div>
+                    <div style="font-weight:700; font-size:14px;">Preceptor IA</div>
                     <div id="gemmaContextBadge" class="gemma-chat-context-pill"></div>
                 </div>
             </div>
@@ -1314,12 +1315,12 @@
 
         <div id="gemmaChatMessages">
             <div class="gemma-msg model">
-                Olá! Sou o <strong>Gemma 4</strong>, seu preceptor médico assistente. Abra qualquer estudo ou pergunte sua dúvida clínica abaixo!
+                Olá! Sou seu <strong>Preceptor IA</strong>. Abra qualquer estudo ou pergunte sua dúvida clínica abaixo!
             </div>
         </div>
 
         <div id="gemmaFreemiumBanner">
-            <span>O Assistente Gemma é exclusivo do plano Premium</span>
+            <span>O Preceptor IA é exclusivo do plano Premium</span>
             <button type="button" onclick="window.mostrarModalUpgrade()">Fazer Upgrade</button>
         </div>
 
@@ -1882,7 +1883,88 @@
         return await user.getIdToken(false);
     }
 
-    // Helper centralizado: toda chamada ao Worker passa por aqui
+    // =========================================================
+    // 🛡️ SEGURANÇA NO FRONTEND (Sanitização XSS, Escape e Validação)
+    // =========================================================
+    function escapeHtml(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function sanitizarHTML(html, modo = 'padrao') {
+        const bruto = String(html || '');
+        if (typeof DOMPurify === 'undefined') {
+            return escapeHtml(bruto);
+        }
+        if (modo === 'quiz') {
+            // Permite apenas handlers estritamente autorizados para alternativas de simulado
+            const allowedOnclick = /^window\.(checkAnswer\(this,\s*(true|false)\)|fecharModalView\(\))$/;
+            const clean = DOMPurify.sanitize(bruto, {
+                ADD_ATTR: ['onclick', 'referrerpolicy', 'target', 'rel'],
+                FORBID_TAGS: ['script', 'style', 'object', 'embed', 'form', 'base', 'meta'],
+                ALLOWED_URI_REGEXP: /^(?:https?:|mailto:)/i
+            });
+            const temp = document.createElement('div');
+            temp.innerHTML = clean;
+            temp.querySelectorAll('*').forEach(el => {
+                Array.from(el.attributes).forEach(attr => {
+                    const nome = attr.name.toLowerCase();
+                    if (nome.startsWith('on')) {
+                        if (nome !== 'onclick' || !allowedOnclick.test(attr.value.trim())) {
+                            el.removeAttribute(attr.name);
+                        }
+                    }
+                });
+            });
+            return temp.innerHTML;
+        }
+
+        const clean = DOMPurify.sanitize(bruto, {
+            ADD_TAGS: ['iframe'],
+            ADD_ATTR: ['allowfullscreen', 'frameborder', 'referrerpolicy', 'target', 'rel'],
+            FORBID_TAGS: ['script', 'style', 'object', 'embed', 'form', 'base', 'meta'],
+            FORBID_ATTR: ['onerror', 'onload', 'onclick', 'onmouseover', 'onfocus', 'onblur'],
+            ALLOWED_URI_REGEXP: /^(?:https?:|mailto:)/i
+        });
+        const temp = document.createElement('div');
+        temp.innerHTML = clean;
+        // Restringe iframes exclusivamente a embeds HTTPS oficiais do YouTube
+        temp.querySelectorAll('iframe').forEach(ifr => {
+            const srcAttr = ifr.getAttribute('src') || '';
+            if (!/^https:\/\/www\.youtube\.com\/embed\/[a-zA-Z0-9_-]{11}(\?.*)?$/.test(srcAttr)) {
+                ifr.remove();
+            }
+        });
+        temp.querySelectorAll('a[target="_blank"]').forEach(a => {
+            a.setAttribute('rel', 'noopener noreferrer');
+        });
+        return temp.innerHTML;
+    }
+
+    function validarUrlYoutubeEmbed(urlRaw) {
+        try {
+            const u = new URL((urlRaw || '').trim());
+            if (u.protocol !== 'https:') return null;
+            const host = u.hostname.toLowerCase();
+            let id = null;
+            if (host === 'youtube.com' || host === 'www.youtube.com' || host === 'm.youtube.com') {
+                if (u.pathname === '/watch') id = u.searchParams.get('v');
+                else if (u.pathname.startsWith('/embed/')) id = u.pathname.split('/embed/')[1]?.split('/')[0];
+                else if (u.pathname.startsWith('/shorts/')) id = u.pathname.split('/shorts/')[1]?.split('/')[0];
+            } else if (host === 'youtu.be') {
+                id = u.pathname.replace(/^\//, '').split('/')[0];
+            }
+            if (!id || !/^[a-zA-Z0-9_-]{11}$/.test(id)) return null;
+            return `https://www.youtube.com/embed/${id}`;
+        } catch (_) {
+            return null;
+        }
+    }
+
     async function callWorker(payload, stepLabel = "") {
         requisicaoEmAndamento = true;
         try {
@@ -1902,7 +1984,7 @@
                 body: JSON.stringify(payload)
             });
             if (!response.ok) {
-                let errMsg = `Worker retornou status ${response.status}`;
+                let errMsg = `Não foi possível concluir a solicitação no momento.`;
                 try { const e = await response.json(); errMsg = e.error || errMsg; } catch(_) {}
                 throw new Error(errMsg);
             }
@@ -1911,7 +1993,7 @@
                 text = await response.text();
                 return JSON.parse(text);
             } catch (_) {
-                throw new Error(`JSON inválido recebido do Worker${stepLabel ? " em " + stepLabel : ""}: ${(text||"").substring(0,200)}`);
+                throw new Error("Resposta inválida do servidor. Tente novamente.");
             }
         } finally {
             requisicaoEmAndamento = false;
@@ -2112,17 +2194,14 @@
         });
     })();
 
-    // Handler de vídeo
+    // Handler de vídeo com validação estrita de URL do YouTube
     quill.getModule('toolbar').addHandler('video', () => {
-        const url = prompt("Cole o link do YouTube:");
+        const url = prompt("Cole o link do YouTube (https://...):");
         if (!url) return;
-        let embedUrl = url;
-        if (url.includes('youtube.com/watch')) {
-            const id = new URL(url).searchParams.get('v');
-            embedUrl = `https://www.youtube.com/embed/${id}`;
-        } else if (url.includes('youtu.be/')) {
-            const id = url.split('/').pop();
-            embedUrl = `https://www.youtube.com/embed/${id}`;
+        const embedUrl = validarUrlYoutubeEmbed(url);
+        if (!embedUrl) {
+            alert("Link inválido. Informe uma URL HTTPS válida do YouTube.");
+            return;
         }
         const range = quill.getSelection(true) || { index: quill.getLength() };
         quill.insertText(range.index, '\n', 'user');
@@ -2169,9 +2248,7 @@
     }
 
     // =========================================================
-    // 🛡️ NORMALIZAÇÃO DE LIMITE DE TABELA (corrige bug do Gemini)
     // =========================================================
-    // Problema observado: o Gemini às vezes gera tabela Markdown e, na linha
     // seguinte, já começa um parágrafo normal — SEM deixar uma linha vazia
     // entre o fim da tabela e o início do texto. Dependendo da versão do
     // parser, isso pode fazer o texto seguinte ser engolido como se fosse
@@ -2185,9 +2262,7 @@
     // fronteira da tabela de forma inequívoca, independente da versão do
     // marked.js carregada via CDN.
     // =========================================================
-    // 🛡️ REMOVE GAP ENTRE CABEÇALHO E CORPO DA TABELA (bug do Gemini)
     // =========================================================
-    // Problema observado: às vezes o Gemini insere uma linha vazia logo
     // APÓS a linha separadora (|---|---|), antes das linhas de dados:
     //
     //   | Estrutura | Função |
@@ -2218,7 +2293,6 @@
     // células vazias. Resultado: uma <tr> visível com células em branco.
     //
     // Isso acontece por dois motivos comuns:
-    //  1. Apps de IA (Gemini) às vezes inserem essa linha "fantasma" ao
     //     formatar a resposta antes de copiar para a área de transferência.
     //  2. Markdown copiado de apps mobile pode ganhar espaços invisíveis
     //     entre os pipes durante a cópia (auto-correção/auto-formatação
@@ -2446,7 +2520,6 @@
         // diferente do Ctrl+V físico, às vezes dispara o evento 'paste' com
         // clipboardData VAZIO — getData() retorna string vazia mesmo havendo
         // conteúdo real na área de transferência. Quando detectamos esse caso,
-        // tentamos primeiro ler o HTML rico (para preservar imagens/tabelas do Gemini)
         // via navigator.clipboard.read(), com fallback para readText().
         if (clipboardDataVazio) {
             e.preventDefault();
@@ -2488,7 +2561,6 @@
             return;
         }
 
-        // ⚠️ CORREÇÃO: apps mobile de IA (ex: Gemini no Android) podem copiar
         // HTML real para a área de transferência em vez de Markdown puro —
         // e esse HTML às vezes já vem com uma <tr> com células vazias entre
         // o cabeçalho e o corpo da tabela. Limpamos as <tr> vazias do HTML
@@ -2590,9 +2662,7 @@
         try {
             let htmlLimpo = removerLinhasVaziasDoHTML(htmlBruto);
 
-            // 🖼️ EXTRAÇÃO DE IMAGENS DO GEMINI / CHATGPT:
             // Desencapsula imagens que vêm dentro de <button>, <a>, <figure> ou <picture>
-            // no DOM do Gemini para que o Quill as reconheça como blocos de imagem reais,
             // e filtra favicons/ícones base64 de interface para não disparar alertas falsos.
             if (/<img\b/i.test(htmlLimpo)) {
                 const tempDiv = document.createElement('div');
@@ -2676,7 +2746,6 @@
     function processarTextoColado(textoColado) {
         try {
             // Corrige a fronteira de tabelas (bug observado em respostas do
-            // Gemini, que às vezes não deixa linha vazia após a tabela, ou
             // insere uma linha vazia indevida entre cabeçalho e corpo) ANTES
             // de converter para HTML — assim o marked.parse() sempre vê uma
             // fronteira inequívoca entre tabela e texto seguinte.
@@ -2687,7 +2756,6 @@
             // sobrevivido à normalização do texto fonte.
             htmlConvertido = removerLinhasVaziasDoHTML(htmlConvertido);
 
-            // 🛡️ CORREÇÃO DO GAP DA TABELA DO GEMINI:
             // O marked.js gera quebras de linha (\n) entre as tags </thead> e <tbody>.
             // O módulo quill-table-better interpreta essas quebras de linha invisíveis
             // como blocos de texto vazios, criando uma linha <tr> fantasma no editor.
@@ -3136,7 +3204,7 @@
         } catch (e) {
             console.error("Erro ao carregar auditoria Neuro-OS:", e);
             document.getElementById('neuroOsLoading').innerHTML =
-                `<p style="color:#d44c47;"><i class="fas fa-exclamation-triangle"></i> Erro ao gerar diagnóstico: ${e.message}</p>`;
+                `<p style="color:#d44c47;"><i class="fas fa-exclamation-triangle"></i> Não foi possível gerar o diagnóstico agora. Tente novamente.</p>`;
         }
     }
 
@@ -3165,7 +3233,7 @@
             prescricoes.forEach(item => {
                 const li = document.createElement('li');
                 li.style.cssText = 'display:flex; align-items:flex-start; gap:10px; padding:8px 0; border-bottom:1px solid #f5f5f5; font-size:14px; color:#333;';
-                li.innerHTML = `<i class="fas fa-square" style="color:#ccc; font-size:8px; margin-top:5px;"></i> ${item}`;
+                li.innerHTML = `<i class="fas fa-square" style="color:#ccc; font-size:8px; margin-top:5px;"></i> ${escapeHtml(item)}`;
                 listaPrescricao.appendChild(li);
             });
         }
@@ -3174,7 +3242,7 @@
         document.getElementById('escoreConfiancaBadge').textContent = `Escore: ${payload.escoreConfianca}`;
         document.getElementById('escoreConfiancaBadge').style.background = payload.escoreConfianca === 'Alta' ? '#e8f5e9' : '#fff3e0';
         document.getElementById('escoreConfiancaBadge').style.color = payload.escoreConfianca === 'Alta' ? '#2e7d32' : '#e65100';
-        document.getElementById('dossieAluno').innerHTML = conduta.dossie || "—";
+        document.getElementById('dossieAluno').innerHTML = sanitizarHTML(conduta.dossie || "—", 'padrao');
 
         // 4. CIDs Acadêmicos
         const listaCids = document.getElementById('listaCids');
@@ -3255,7 +3323,6 @@
     };
 
     // =========================================================
-    // 🎙️ RESUMIR ÁUDIO — Transcrição via Whisper (Cloudflare Workers AI)
     // =========================================================
     // ⚠️ ARQUITETURA REFORMULADA: a versão anterior usava FFmpeg.wasm no
     // navegador para dividir o áudio em chunks antes do upload. Isso exigia
@@ -3266,13 +3333,9 @@
     // as do áudio.
     //
     // Nova arquitetura, seguindo o padrão oficial da documentação da
-    // Cloudflare (developers.cloudflare.com/workers-ai/guides/tutorials/
-    // build-a-workers-ai-whisper-with-chunking): o navegador faz um upload
     // simples do arquivo INTEIRO — sem nenhuma dependência de FFmpeg,
     // SharedArrayBuffer ou Service Worker. Todo o trabalho de dividir o
-    // áudio em chunks (necessário porque o modelo Whisper tem limite real
     // de ~2MB por chamada) agora acontece dentro do próprio Worker, via
-    // corte de bytes brutos — técnica que a própria Cloudflare documenta
     // como referência para esse cenário.
 
     let vttFinalGerado = "";
@@ -3385,7 +3448,7 @@
     }
 
     let groqKeyAtual = 1; 
-    const TOTAL_CHAVES_GROQ = 3; // ⚠️ Troque para a quantidade exata de Secrets que você criou no Cloudflare
+    const TOTAL_CHAVES_GROQ = 3;
 
     async function audioEnviarArquivoCompleto(file, keyId) {
         let token;
@@ -3407,7 +3470,7 @@
         });
         
         if (!response.ok) {
-            let errMsg = `Worker retornou status ${response.status}`;
+            let errMsg = `Não foi possível concluir a solicitação no momento.`;
             try { const e = await response.json(); errMsg = e.error || errMsg; } catch (_) {}
             const erro = new Error(errMsg);
             erro.status = response.status; 
@@ -3423,7 +3486,7 @@
             const chaveTentativa = groqKeyAtual; 
             
             if (chaveTentativa > TOTAL_CHAVES_GROQ) {
-                throw new Error("Todas as suas chaves da Groq esgotaram a cota de hoje.");
+                throw new Error("Limite diário de transcrição atingido. Tente novamente mais tarde.");
             }
 
             try {
@@ -3993,9 +4056,8 @@
                     loteAtual.push({ index: i, startSec: startSecDestaFatia, file: chunkFile });
                 }
 
-                // Quando juntar 2 fatias válidas, envia para a Groq e esvazia a RAM antes de continuar!
                 if (loteAtual.length >= CONCORRENCIA) {
-                    audioAtualizarStatus(`Transcrevendo lote na IA da Groq (${i + 1}/${totalChunks})...`, progresso);
+                    audioAtualizarStatus(`Transcrevendo áudio (${i + 1}/${totalChunks})...`, progresso);
                     await dispararLoteGroq(loteAtual);
                     loteAtual = [];
                 }
@@ -4006,7 +4068,7 @@
 
             // Envia qualquer fatia restante do último lote
             if (loteAtual.length > 0) {
-                audioAtualizarStatus(`Finalizando último lote na IA da Groq...`, 95);
+                audioAtualizarStatus(`Finalizando transcrição...`, 95);
                 await dispararLoteGroq(loteAtual);
                 loteAtual = [];
             }
@@ -4029,7 +4091,6 @@
             vttFinalGerado = vttCompleto.trim() + "\n";
             textoFinalGerado = textoCompleto.trim();
 
-            // 🛡️ BLINDAGEM MANTIDA: Verifica se a Groq realmente devolveu palavras
             if (textoFinalGerado.length < 50) {
                 throw new Error("A API de transcrição falhou no meio do processo. Por favor, tente novamente.");
             }
@@ -4349,7 +4410,7 @@
 
         } catch (e) {
             console.error("Erro geral ao resumir aula:", e);
-            alert("Ocorreu um erro geral ao resumir: " + e.message);
+            alert("Não foi possível concluir o resumo agora. Tente novamente.");
             showFeedback("Erro ao resumir.", false);
             
             if (btnResumir && !isPausado) {
@@ -4939,7 +5000,6 @@
     // =================================================================
 
     async function gerarConteudoIA(textoOriginal, label) {
-        // Chama seu Cloudflare Worker
         try {
             // Valida que o conteúdo tem substância antes de chamar a IA
             if (!textoOriginal || textoOriginal.length < 50) {
@@ -5163,6 +5223,8 @@
         const isEditing = (editingDocId !== null || editingLibraryId !== null); 
 
         if (!title) return alert("Título obrigatório");
+        if (title.length > 150) return alert("O título deve ter no máximo 150 caracteres.");
+        if (tag.length > 60) return alert("A matéria deve ter no máximo 60 caracteres.");
 
         let contentHTML = quill.root.innerHTML;
         
@@ -5503,7 +5565,7 @@
         container.innerHTML = `
             <div class="ql-container ql-snow" style="border:none;">
                 <div class="ql-editor" style="padding: 0;">
-                    ${htmlFinal}
+                    ${sanitizarHTML(htmlFinal, 'padrao')}
                 </div>
             </div>
         `;
@@ -6782,7 +6844,7 @@
         document.getElementById('viewTypeIcon').innerHTML = '<i class="fas fa-brain" style="color:#9065b0; font-size:20px;"></i>';
         
         const container = document.getElementById('viewContainer');
-        container.innerHTML = `<div style="padding:20px; overflow-y:auto; background:#fcfcfc;">${htmlContent}</div>`;
+        container.innerHTML = `<div style="padding:20px; overflow-y:auto; background:#fcfcfc;">${sanitizarHTML(htmlContent, 'quiz')}</div>`;
         
         // Oculta o menu de ações (Editar, Corretor Feynman, Adicionar Imagens, Exportar PDF, Excluir) nos Simulados e Simulados de Anatomia
         editingDocId = null;
@@ -7097,7 +7159,7 @@
 
         } catch (error) {
             console.error(error);
-            alert("Motivo real do erro retornado pelo Google: " + error.message);
+            alert("Não foi possível gerar a questão agora. Tente novamente em instantes.");
             loader.style.display = 'none';
             startMsg.style.display = 'block';
         }
@@ -7498,7 +7560,7 @@
 
         } catch (e) {
             console.error(e);
-            alert("Erro ao criar prova: " + e.message);
+            alert("Não foi possível montar a prova agora. Tente novamente.");
             showFeedback("Erro.", false);
         }
     };
@@ -7728,7 +7790,7 @@
         resultsContainer.innerHTML = '';
 
         if (candidatos.length === 0) {
-            resultsContainer.innerHTML = `<div style="padding:15px; text-align:center; color:#999; font-size:13px;">Nenhum resultado para "${termo}"</div>`;
+            resultsContainer.innerHTML = `<div style="padding:15px; text-align:center; color:#999; font-size:13px;">Nenhum resultado para "${escapeHtml(termo)}"</div>`;
         } else {
             candidatos.slice(0, 20).forEach(item => {
                 const div = document.createElement('div');
@@ -8240,7 +8302,6 @@
 
   
     // ============================================================
-    // 🖼️ ADICIONAR IMAGENS NOS BLOCOS DE 20 MINUTOS (ATÉ 8 IMAGENS POR BLOCO — 3.5 + 3.1 + GEMMA 4 EM PARALELO)
     // ============================================================
     window.ultimoCatalogoMiniaturasLinks = [];
 
@@ -8351,15 +8412,13 @@
 
             // Para cada bloco de 20 minutos:
             // 1. Planeja 6 conceitos clínicos distintos para o bloco.
-            // 2. Dispara os 6 conceitos em ondas de 3 requisições paralelas (1 no 3.5-flash-lite, 1 no 3.1-flash-lite e 1 no gemma-4-31b-it).
-            //    Cada requisição tem seu próprio limite de 30s e 50 subrequests na Cloudflare, inspeciona 8 imagens e aprova até 2,
             //    totalizando de 4 a 8 imagens didáticas por bloco de 20 minutos!
             for (let i = 0; i < blocosMapeados.length; i++) {
                 const blocoAtual = blocosMapeados[i];
                 const modPlanejador = modelosRotacao[contadorAlternancia++ % modelosRotacao.length];
 
                 try {
-                    showFeedback(`🧠 [Bloco ${i + 1}/${blocosMapeados.length}] Planejando 6 conceitos visuais (${modPlanejador})...`, true);
+                    showFeedback(`🧠 [Bloco ${i + 1}/${blocosMapeados.length}] Planejando conceitos visuais...`, true);
                     if (btnImg) {
                         btnImg.innerHTML = `<i class="fas fa-spinner fa-spin"></i> B${i + 1}/${blocosMapeados.length} (Planejando)...`;
                     }
@@ -8380,7 +8439,6 @@
                     const imagensAprovadasNoBloco = [];
                     const urlsJaUsadasNoBloco = new Set();
 
-                    // Processa 3 conceitos em paralelo por vez (cada um em um modelo diferente: 3.5, 3.1 e Gemma 4!)
                     const LOTE_CONCEITOS = 3;
                     for (let c = 0; c < conceitosDoBloco.length; c += LOTE_CONCEITOS) {
                         const fatiaConceitos = conceitosDoBloco.slice(c, c + LOTE_CONCEITOS);
@@ -8564,12 +8622,12 @@
                 });
             }
 
-            showFeedback(`✅ ${totalImagensInseridas} imagens clínicas auditadas (3.5 + 3.1 + Gemma 4) e salvas!`, false);
+            showFeedback(`✅ ${totalImagensInseridas} imagens clínicas adicionadas e salvas!`, false);
 
         } catch (err) {
             console.error("Erro ao adicionar imagens nos blocos:", err);
             showFeedback("Erro ao buscar imagens.", false);
-            alert("Erro ao adicionar imagens: " + err.message);
+            alert("Não foi possível adicionar as imagens agora. Tente novamente.");
         } finally {
             if (btnImg) {
                 btnImg.disabled = false;
@@ -8823,11 +8881,11 @@
             const content = document.getElementById('conteudoFeedback');
             
             // Formata markdown básico que a IA manda (**bold**, - lista, \n quebra)
-            let html = (data.feedback || "Sem resposta.")
+            let html = escapeHtml(data.feedback || "Sem resposta.")
                 .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
                 .replace(/\n/g, '<br>');
             
-            content.innerHTML = html;
+            content.innerHTML = sanitizarHTML(html, 'padrao');
             area.style.display = 'block';
             
             // Ajusta o tamanho da área de texto para dar espaço ao feedback
@@ -8947,7 +9005,7 @@
 
         } catch (e) {
             console.error(e);
-            alert("Motivo real do erro retornado pelo Google: " + e.message);
+            alert("Não foi possível gerar a prova agora. Tente novamente em instantes.");
             showFeedback("Erro.", false);
         }
 
@@ -9240,13 +9298,12 @@
     };
 
     // ============================================================
-    // 💬 CHATBOT GEMMA 4 (COM LEITURA DE CONTEXTO ULTRA RÁPIDA)
     // ============================================================
     let gemmaChatHistorico = [];
     let gemmaEnviando = false;
 
     function usuarioEhVip() {
-        return isPremium === true || (userEmail && userEmail.toLowerCase() === "onurbonecsamad@gmail.com");
+        return isPremium === true;
     }
 
     window.atualizarEstadoGemmaChat = () => {
@@ -9344,6 +9401,13 @@
         if (!inputEl) return;
         const texto = inputEl.value.trim();
         if (!texto || gemmaEnviando) return;
+        if (texto.length > 4000) {
+            alert("A mensagem excede o limite de 4000 caracteres.");
+            return;
+        }
+        const agoraChat = Date.now();
+        if (window._ultimoEnvioChatMs && (agoraChat - window._ultimoEnvioChatMs) < 1500) return;
+        window._ultimoEnvioChatMs = agoraChat;
 
         gemmaEnviando = true;
         inputEl.value = "";
@@ -9393,8 +9457,8 @@
 
         } catch (e) {
             document.getElementById(loadingId)?.remove();
-            console.error("❌ [CHAT-GEMMA]", e);
-            adicionarBalaoGemma("model", `⚠️ Ocorreu um erro: ${e.message}`);
+            console.error("Erro no chat do assistente.");
+            adicionarBalaoGemma("model", "⚠️ Não foi possível responder agora. Tente novamente em instantes.");
         } finally {
             gemmaEnviando = false;
         }
@@ -9407,7 +9471,7 @@
         div.className = `gemma-msg ${role}`;
         
         if (role === "model") {
-            div.innerHTML = marked.parse(texto);
+            div.innerHTML = sanitizarHTML(marked.parse(texto), 'padrao');
         } else {
             div.textContent = texto;
         }
@@ -9416,7 +9480,6 @@
     }
 
     // =========================================================
-    // 🎙️ MODO FEYNMAN NATIVE AUDIO (GEMINI LIVE API WEBSOCKET)
     // =========================================================
     let feynmanAudioCtx = null;
     let feynmanMediaStream = null;
@@ -9559,8 +9622,8 @@
                     const msg = JSON.parse(rawText);
 
                     if (msg.error) {
-                        console.error("❌ [GEMINI LIVE ERROR]", msg.error);
-                        alert("Erro da API Gemini Live: " + (msg.error.message || JSON.stringify(msg.error)));
+                        console.error("Erro na sessão de áudio.");
+                        alert("Não foi possível manter a conexão de áudio. Tente novamente.");
                         window.encerrarFeynmanAudio(true);
                         return;
                     }
@@ -9622,7 +9685,7 @@
                 console.log("🔌 [FEYNMAN WS CLOSED]", event.code, event.reason);
                 if (feynmanIsRecording) {
                     window.encerrarFeynmanAudio(true);
-                    statusText.textContent = `Ligação encerrada (${event.reason || "código " + event.code}).`;
+                    statusText.textContent = "Sessão de áudio encerrada.";
                 }
             };
 
@@ -9630,7 +9693,7 @@
             console.error("❌ [FEYNMAN INIT ERROR]", err);
             btnIniciar.disabled = false;
             statusText.textContent = "Permissão de microfone negada ou falha ao iniciar.";
-            alert("Não foi possível aceder ao microfone no tablet: " + (err.message || err));
+            alert("Não foi possível acessar o microfone. Verifique as permissões do navegador.");
             window.encerrarFeynmanAudio(true);
         }
     };
@@ -9676,7 +9739,7 @@
         if (!area || !content) return;
         area.style.display = "block";
         document.querySelector("#modalCorretor .editor-body").style.flex = "0 0 50%";
-        content.innerHTML = marked.parse(texto);
+        content.innerHTML = sanitizarHTML(marked.parse(texto), 'padrao');
         area.scrollTop = area.scrollHeight;
     }
 
