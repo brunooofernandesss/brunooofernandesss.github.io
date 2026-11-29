@@ -2005,26 +2005,26 @@
             return escapeHtml(bruto);
         }
         if (modo === 'quiz') {
-            // Permite apenas handlers estritamente autorizados para alternativas de simulado
-            const allowedOnclick = /^window\.(checkAnswer\(this,\s*(true|false)\)|fecharModalView\(\))$/;
-            const clean = DOMPurify.sanitize(bruto, {
-                ADD_ATTR: ['onclick', 'referrerpolicy', 'target', 'rel'],
+            // Converte onclicks autorizados de simulado em data-attributes antes do DOMPurify
+            // (DOMPurify remove atributos on* por padrão para impedir XSS)
+            const parsedDoc = new DOMParser().parseFromString(bruto, 'text/html');
+            const reCheck = /^(?:window\.)?checkAnswer\(\s*this\s*,\s*(true|false)\s*\);?$/i;
+            const reClose = /^(?:window\.)?fecharModalView\(\s*\);?$/i;
+            parsedDoc.body.querySelectorAll('[onclick]').forEach(el => {
+                const val = (el.getAttribute('onclick') || '').trim();
+                const mCheck = val.match(reCheck);
+                if (mCheck) {
+                    el.setAttribute('data-quiz-correct', mCheck[1].toLowerCase());
+                } else if (reClose.test(val)) {
+                    el.setAttribute('data-quiz-close', 'true');
+                }
+                el.removeAttribute('onclick');
+            });
+            return DOMPurify.sanitize(parsedDoc.body.innerHTML, {
+                ADD_ATTR: ['data-quiz-correct', 'data-quiz-close', 'referrerpolicy', 'target', 'rel'],
                 FORBID_TAGS: ['script', 'style', 'object', 'embed', 'form', 'base', 'meta'],
                 ALLOWED_URI_REGEXP: /^(?:https?:|mailto:)/i
             });
-            const temp = document.createElement('div');
-            temp.innerHTML = clean;
-            temp.querySelectorAll('*').forEach(el => {
-                Array.from(el.attributes).forEach(attr => {
-                    const nome = attr.name.toLowerCase();
-                    if (nome.startsWith('on')) {
-                        if (nome !== 'onclick' || !allowedOnclick.test(attr.value.trim())) {
-                            el.removeAttribute(attr.name);
-                        }
-                    }
-                });
-            });
-            return temp.innerHTML;
         }
 
         const clean = DOMPurify.sanitize(bruto, {
@@ -7293,6 +7293,19 @@
 
 
   
+    // Delegação segura de cliques para alternativas e fechamento de simulados sanitizados
+    document.addEventListener('click', (e) => {
+        const optEl = e.target.closest('[data-quiz-correct]');
+        if (optEl) {
+            window.checkAnswer(optEl, optEl.getAttribute('data-quiz-correct') === 'true');
+            return;
+        }
+        const closeEl = e.target.closest('[data-quiz-close]');
+        if (closeEl && typeof window.fecharModalView === 'function') {
+            window.fecharModalView();
+        }
+    });
+
     // Lógica do Quiz de Texto (COM CADERNO DE ERROS)
     window.checkAnswer = (el, isCorrect) => {
         if(el.parentElement.classList.contains('answered')) return;
@@ -7308,7 +7321,7 @@
             const siblings = el.parentElement.children;
             let respostaCorretaTexto = "";
             for(let sib of siblings) {
-                if(sib.getAttribute('onclick') && sib.getAttribute('onclick').includes('true')) {
+                if(sib.getAttribute('data-quiz-correct') === 'true' || (sib.getAttribute('onclick') && sib.getAttribute('onclick').includes('true'))) {
                     sib.classList.add('correct');
                     respostaCorretaTexto = sib.innerText || sib.textContent || "";
                 }
