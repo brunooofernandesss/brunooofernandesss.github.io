@@ -3036,6 +3036,26 @@
         });
     }
 
+    async function uploadMediaViaWorker(file, folder = "pdfs") {
+        const user = auth.currentUser;
+        if (!user) throw new Error("Usuário não autenticado.");
+        const token = await user.getIdToken();
+        const formData = new FormData();
+        formData.append("file", file, file.name || (folder === "editor_images" ? "imagem.jpg" : "documento.pdf"));
+        formData.append("folder", folder);
+
+        const res = await fetch(WORKER_URL + "upload-media", {
+            method: "POST",
+            headers: { "x-firebase-token": token },
+            body: formData
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.url) {
+            throw new Error(data.error || `Falha no upload (HTTP ${res.status}).`);
+        }
+        return data.url;
+    }
+
     async function imageHandler() {
         if (isUploadingImage) return; 
         if (!currentUID) { alert("Usuário não autenticado"); return; }
@@ -3064,10 +3084,8 @@
                 showFeedback("Compactando imagem...", true);
                 const fileCompactado = await compactarImagem(file);
 
-                showFeedback("Enviando imagem...", true);
-                const imgRef = ref(storage, `planners/${currentUID}/editor_images/${Date.now()}_${fileCompactado.name}`);
-                await uploadBytes(imgRef, fileCompactado);
-                const url = await getDownloadURL(imgRef);
+                showFeedback("Enviando imagem (Cloudflare R2)...", true);
+                const url = await uploadMediaViaWorker(fileCompactado, "editor_images");
 
                 // Restaura o foco no editor antes de inserir, garantindo que
                 // o Quill 2.x reconheça a posição corretamente.
@@ -4978,11 +4996,22 @@
                 if(isQuiz) labelRevisao = 'Simulado';
 
                 // Ação do Clique no Card
-                card.onclick = (e) => {
+                card.onclick = async (e) => {
                     if(e.target.classList.contains('custom-checkbox') || e.target.closest('.btn-brain')) return;
                     
                     if(isQuiz) {
-                        window.abrirQuizDoCard(t);
+                        if (t.contentHTML && t.contentHTML.trim()) {
+                            window.abrirQuizPlayer(tituloSeguro, t.contentHTML);
+                        } else if (t.quizId && currentUID) {
+                            try {
+                                const snapQuiz = await getDoc(doc(db, "planners", currentUID, "quizzes", t.quizId));
+                                window.abrirQuizPlayer(tituloSeguro, snapQuiz.exists() ? (snapQuiz.data().html || '') : '');
+                            } catch (_) {
+                                window.abrirQuizPlayer(tituloSeguro, '');
+                            }
+                        } else {
+                            window.abrirQuizPlayer(tituloSeguro, '');
+                        }
                     } else {
                         window.abrirItem(t.id);
                     }
@@ -5128,12 +5157,10 @@
         const file = e.target.files[0];
         if (!file) return;
         const tag = prompt("Qual a matéria?", "Geral") || "Geral";
-        showFeedback("Enviando PDF...", true);
+        showFeedback("Enviando PDF (Cloudflare R2)...", true);
 
         try {
-            const refS = ref(storage, `planners/${currentUID}/${Date.now()}_${file.name}`);
-            await uploadBytes(refS, file);
-            const url = await getDownloadURL(refS);
+            const url = await uploadMediaViaWorker(file, "pdfs");
             const now = new Date();
             const d0 = now.getTime();
             const d1 = new Date(now).setDate(now.getDate() + 1);
@@ -5156,10 +5183,16 @@
                 });
             }
             invalidarIndiceBuscaGlobal();
-            showFeedback("Sucesso!", false);
+            showFeedback("PDF salvo com sucesso!", false);
             loadDataAndInit();
             carregarBiblioteca();
-        } catch (err) { console.error(err); showFeedback("Erro.", false); }
+        } catch (err) {
+            console.error("Erro no upload de PDF:", err);
+            showFeedback("Erro ao enviar PDF.", false);
+            alert("Não foi possível enviar o PDF: " + (err?.message || "Erro desconhecido."));
+        } finally {
+            e.target.value = '';
+        }
     };
 
         // =================================================================
@@ -5293,16 +5326,6 @@
                     snapArq.forEach(d => {
                         if (d.data().contentHTML) fontesHTML.unshift(d.data().contentHTML);
                     });
-                    if (!fontesHTML.some(h => /<img\b/i.test(h))) {
-                        const tituloNorm = normalizarTituloBase(tituloBase);
-                        const snapAllArq = await getDocs(collection(db, "planners", currentUID, "arquivos"));
-                        snapAllArq.forEach(d => {
-                            const ad = d.data();
-                            if (ad.contentHTML && normalizarTituloBase(ad.nome) === tituloNorm) {
-                                fontesHTML.unshift(ad.contentHTML);
-                            }
-                        });
-                    }
                 }
             } catch (e) {
                 console.warn("Aviso ao buscar imagens do resumo no Firestore:", e);
@@ -5391,8 +5414,92 @@
 
     
     
-        // =================================================================
-    // 💾 BOTÃO SALVAR (Cria Hoje + Chama IA para Futuro)
+        function perguntarGerarImagensCronograma() {
+        return new Promise((resolve) => {
+            const existing = document.getElementById('modalConfirmarImagensCronograma');
+            if (existing) existing.remove();
+
+            const overlay = document.createElement('div');
+            overlay.id = 'modalConfirmarImagensCronograma';
+            overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.58);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(2px);';
+
+            const box = document.createElement('div');
+            box.style.cssText = 'background:var(--bg-card,#ffffff);color:var(--text-main,#1f2937);max-width:440px;width:100%;border-radius:14px;padding:22px 24px;box-shadow:0 20px 50px rgba(0,0,0,0.28);border:1px solid var(--border-color,#e5e7eb);font-family:inherit;';
+            box.innerHTML = `
+                <div style="font-size:17px;font-weight:700;margin-bottom:8px;display:flex;align-items:center;gap:8px;">
+                    <span>🖼️</span>
+                    <span>Criar imagens antes do simulado?</span>
+                </div>
+                <p style="font-size:13.5px;line-height:1.5;margin:0 0 10px 0;opacity:0.9;">
+                    Deseja buscar e adicionar imagens clínicas automaticamente no resumo antes de gerar o simulado do D+21?
+                </p>
+                <p style="font-size:12px;line-height:1.45;margin:0 0 18px 0;opacity:0.72;">
+                    • <strong>D+1, D+7 e D+21</strong> continuam sem imagens para economizar tokens.<br>
+                    • Tudo roda em segundo plano no servidor — você pode fechar o navegador depois.
+                </p>
+                <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
+                    <button type="button" id="btnImgCronoCancelar" style="padding:8px 13px;border-radius:8px;border:1px solid var(--border-color,#d1d5db);background:transparent;color:inherit;cursor:pointer;font-size:13px;">Cancelar</button>
+                    <button type="button" id="btnImgCronoNao" style="padding:8px 14px;border-radius:8px;border:1px solid var(--border-color,#d1d5db);background:var(--bg-hover,#f3f4f6);color:inherit;cursor:pointer;font-weight:600;font-size:13px;">Não</button>
+                    <button type="button" id="btnImgCronoSim" style="padding:8px 15px;border-radius:8px;border:none;background:#2383e2;color:#fff;cursor:pointer;font-weight:600;font-size:13px;">Sim, adicionar imagens</button>
+                </div>
+            `;
+            overlay.appendChild(box);
+            document.body.appendChild(overlay);
+
+            const finalizar = (val) => {
+                overlay.remove();
+                resolve(val);
+            };
+            box.querySelector('#btnImgCronoSim').onclick = () => finalizar(true);
+            box.querySelector('#btnImgCronoNao').onclick = () => finalizar(false);
+            box.querySelector('#btnImgCronoCancelar').onclick = () => finalizar(null);
+            overlay.onclick = (ev) => { if (ev.target === overlay) finalizar(null); };
+        });
+    }
+
+    async function enfileirarCronogramaEmSegundoPlano(titulo, tag, arquivoId, recTaskId, gerarImagens) {
+        if (!isPremium) { mostrarModalUpgrade(); return; }
+        if (!currentUID) return;
+
+        const agora = new Date();
+        const d1 = new Date(agora); d1.setDate(d1.getDate() + 1);
+        const d7 = new Date(agora); d7.setDate(d7.getDate() + 7);
+        const d21 = new Date(agora); d21.setDate(d21.getDate() + 21);
+
+        const jobRef = await addDoc(collection(db, "planners", currentUID, "jobs_cronograma"), {
+            titulo: titulo,
+            tag: tag || "GERAL",
+            arquivoId: arquivoId || "",
+            recTaskId: recTaskId || "",
+            gerarImagens: Boolean(gerarImagens),
+            status: "pendente",
+            etapaAtual: gerarImagens ? "imagens" : "d1",
+            blocoImgIndex: 0,
+            targetDateD1: d1.getTime(),
+            targetDateD7: d7.getTime(),
+            targetDateD21: d21.getTime(),
+            criadoEm: serverTimestamp(),
+            atualizadoEm: Date.now(),
+            tentativas: 0
+        });
+
+        try {
+            await callWorker({
+                action: "processar_job_cronograma",
+                jobId: jobRef.id
+            }, "processar_job_cronograma");
+        } catch (err) {
+            console.warn("Disparo imediato do Worker falhou; o CRON retomará automaticamente:", err);
+        }
+
+        const msg = gerarImagens
+            ? "🚀 Cronograma em andamento em segundo plano (imagens + D+1, D+7, D+21 + Simulado). Você já pode fechar o navegador!"
+            : "🚀 Cronograma em andamento em segundo plano (D+1, D+7, D+21 + Simulado). Você já pode fechar o navegador!";
+        showFeedback(msg, false);
+    }
+
+    // =================================================================
+    // 💾 BOTÃO SALVAR (Cria Hoje + Enfileira IA em Segundo Plano)
     // =================================================================
     const executarSalvamento = async (criarRevisoesEspacadas) => {
         const title = document.getElementById('subjectTitle').value.trim();
@@ -5402,6 +5509,14 @@
         if (!title) return alert("Título obrigatório");
         if (title.length > 150) return alert("O título deve ter no máximo 150 caracteres.");
         if (tag.length > 60) return alert("A matéria deve ter no máximo 60 caracteres.");
+
+        let desejaImagensCronograma = false;
+        if (criarRevisoesEspacadas && !isTutoriaMode) {
+            if (!isPremium) { mostrarModalUpgrade(); return; }
+            const escolha = await perguntarGerarImagensCronograma();
+            if (escolha === null) return;
+            desejaImagensCronograma = escolha;
+        }
 
         let contentHTML = quill.root.innerHTML;
         
@@ -5421,6 +5536,8 @@
                 const tituloAntigoNorm = normalizarTituloBase(editingOriginalTitle || novoTituloLimpo);
 
                 const updates = [];
+                let recTaskIdFinal = editingDocId || "";
+                let arquivoIdFinal = editingLibraryId || "";
 
                 // 1. Atualiza o documento diretamente aberto na coleção tasks (se veio do Cronograma)
                 if (editingDocId) {
@@ -5443,6 +5560,10 @@
                     if (d.id === editingDocId) return;
                     const td = d.data();
                     if (normalizarTituloBase(td.titulo) !== tituloAntigoNorm) return;
+
+                    if (!recTaskIdFinal && /^\[REC\]/i.test(td.titulo || '')) {
+                        recTaskIdFinal = d.id;
+                    }
 
                     const prefixMatch = (td.titulo || '').match(/^(\[.*?\])\s*/);
                     const prefixoCard = prefixMatch ? prefixMatch[1] : '';
@@ -5471,6 +5592,7 @@
                 snapLib.forEach(d => {
                     if (d.id === editingLibraryId) return;
                     if (normalizarTituloBase(d.data().nome) === tituloAntigoNorm) {
+                        if (!arquivoIdFinal) arquivoIdFinal = d.id;
                         updates.push(updateDoc(d.ref, {
                             nome: novoTituloLimpo,
                             tag: novaTag,
@@ -5484,7 +5606,7 @@
                 invalidarIndiceBuscaGlobal();
                 
                 if (criarRevisoesEspacadas && !isTutoriaMode) {
-                    await criarRevisoesComIA(novoTituloLimpo, novaTag, contentHTML);
+                    await enfileirarCronogramaEmSegundoPlano(novoTituloLimpo, novaTag, arquivoIdFinal, recTaskIdFinal, desejaImagensCronograma);
                 } else {
                     showFeedback("Atualizado na Biblioteca e no Cronograma!", false);
                 }
@@ -5509,7 +5631,7 @@
                 const d0 = now.getTime();
 
                 // 1. Salva na Biblioteca (Comum a ambos)
-                await addDoc(collection(db, "planners", currentUID, "arquivos"), { 
+                const arqRef = await addDoc(collection(db, "planners", currentUID, "arquivos"), { 
                     nome: title,
                     contentHTML: contentHTML,
                     tag: tag.toUpperCase(),
@@ -5535,7 +5657,7 @@
                 } else {
                     // === CAMINHO B: ESTUDO NORMAL (Original) ===
                     // Cria a tarefa de HOJE [REC]
-                    await addDoc(collection(db, "planners", currentUID, "tasks"), {
+                    const recRef = await addDoc(collection(db, "planners", currentUID, "tasks"), {
                         titulo: `[REC] ${title}`,
                         tag: tag.toUpperCase(),
                         contentHTML: contentHTML, 
@@ -5546,7 +5668,7 @@
                     });
 
                     if (criarRevisoesEspacadas) {
-                        await criarRevisoesComIA(title, tag.toUpperCase(), contentHTML);
+                        await enfileirarCronogramaEmSegundoPlano(title, tag.toUpperCase(), arqRef.id, recRef.id, desejaImagensCronograma);
                     } else {
                         showFeedback("✅ Estudo salvo sem revisões!", false);
                     }
@@ -7422,127 +7544,26 @@
                 origemId: arquivoId
             });
 
-            // 2. Sincroniza cards [QUIZ] existentes do mesmo assunto (ex: D+21 antigo sem imagens) e garante card de hoje
-            const todayDate = new Date();
-            const today = todayDate.getTime();
-            const tituloBaseNorm = normalizarTituloBase(titulo);
-            const tituloLimpoQuiz = (titulo || '').replace(/\[.*?\]/g, '').trim() || titulo;
-            let jaAtualizouHoje = false;
+            // 2. Salva no Cronograma como tarefa de hoje
+            const today = new Date().getTime();
+            await addDoc(collection(db, "planners", currentUID, "tasks"), {
+                titulo: `[QUIZ] ${titulo}`,
+                tag: "SIMULADO",
+                contentHTML: quizHTML, 
+                targetDate: today,
+                concluido: false,
+                criadoEm: serverTimestamp(),
+                tipo: 'quiz',
+                quizId: quizRef.id
+            });
 
-            try {
-                const snapTasksQuiz = await getDocs(query(collection(db, "planners", currentUID, "tasks"), where("tipo", "==", "quiz")));
-                const syncPromises = [];
-                snapTasksQuiz.forEach(d => {
-                    const td = d.data();
-                    if (normalizarTituloBase(td.titulo) === tituloBaseNorm) {
-                        syncPromises.push(updateDoc(d.ref, {
-                            contentHTML: quizHTML,
-                            quizId: quizRef.id
-                        }));
-                        if (td.targetDate && isSameDay(new Date(td.targetDate), todayDate)) {
-                            jaAtualizouHoje = true;
-                        }
-                    }
-                });
-                if (syncPromises.length > 0) await Promise.all(syncPromises);
-            } catch (syncErr) {
-                console.warn("Aviso ao sincronizar cards de quiz existentes:", syncErr);
-            }
-
-            if (!jaAtualizouHoje) {
-                await addDoc(collection(db, "planners", currentUID, "tasks"), {
-                    titulo: `[QUIZ] ${tituloLimpoQuiz}`,
-                    tag: "SIMULADO",
-                    contentHTML: quizHTML, 
-                    targetDate: today,
-                    concluido: false,
-                    criadoEm: serverTimestamp(),
-                    tipo: 'quiz',
-                    quizId: quizRef.id
-                });
-            }
-
-            invalidarIndiceBuscaGlobal();
-            weekTasksCache.clear();
-            showFeedback("Simulado criado e sincronizado com o cronograma!", false);
+            showFeedback("Simulado criado com sucesso!", false);
             loadDataAndInit(); // Atualiza o board
             
         } catch(e) {
             console.error(e);
             showFeedback("Erro ao gerar quiz.", false);
         }
-    };
-
-    window.abrirQuizDoCard = async (task) => {
-        if (!task) return;
-        const tituloSeguro = task.titulo || 'Simulado';
-        let htmlFinal = task.contentHTML || '';
-
-        // Se o card do cronograma não tem imagens (ex: gerado antes de adicionar imagens no resumo),
-        // busca automaticamente a versão mais recente com imagens na coleção 'quizzes' (Meus Simulados)
-        // e sincroniza o card no Firestore para as próximas aberturas.
-        if (currentUID && !/<img\b/i.test(htmlFinal)) {
-            try {
-                let melhorQuiz = null;
-
-                // 1. Verifica o quizId vinculado diretamente ao card
-                if (task.quizId) {
-                    const qSnap = await getDoc(doc(db, "planners", currentUID, "quizzes", task.quizId));
-                    if (qSnap.exists()) {
-                        const qData = qSnap.data();
-                        if (qData.html && /<img\b/i.test(qData.html)) {
-                            melhorQuiz = { id: qSnap.id, html: qData.html };
-                        }
-                    }
-                }
-
-                // 2. Se ainda não achou com imagens, procura em 'quizzes' pelo mesmo assunto (mais recente primeiro)
-                if (!melhorQuiz) {
-                    const tituloBaseNorm = normalizarTituloBase(tituloSeguro);
-                    if (tituloBaseNorm) {
-                        const snapQuizzes = await getDocs(collection(db, "planners", currentUID, "quizzes"));
-                        const candidatos = [];
-                        snapQuizzes.forEach(d => {
-                            const qd = d.data();
-                            if (normalizarTituloBase(qd.titulo) === tituloBaseNorm && qd.html) {
-                                const ts = qd.criadoEm?.toMillis ? qd.criadoEm.toMillis() : (qd.criadoEm?.seconds ? qd.criadoEm.seconds * 1000 : 0);
-                                candidatos.push({
-                                    id: d.id,
-                                    html: qd.html,
-                                    temImg: /<img\b/i.test(qd.html),
-                                    ts
-                                });
-                            }
-                        });
-                        candidatos.sort((a, b) => (Number(b.temImg) - Number(a.temImg)) || (b.ts - a.ts));
-                        if (candidatos.length > 0 && (candidatos[0].temImg || !htmlFinal)) {
-                            melhorQuiz = candidatos[0];
-                        }
-                    }
-                }
-
-                if (melhorQuiz && melhorQuiz.html) {
-                    htmlFinal = melhorQuiz.html;
-                    task.contentHTML = htmlFinal;
-                    task.quizId = melhorQuiz.id;
-                    const cached = allTasksCache.find(t => t.id === task.id);
-                    if (cached) {
-                        cached.contentHTML = htmlFinal;
-                        cached.quizId = melhorQuiz.id;
-                    }
-                    if (task.id) {
-                        updateDoc(doc(db, "planners", currentUID, "tasks", task.id), {
-                            contentHTML: htmlFinal,
-                            quizId: melhorQuiz.id
-                        }).catch(err => console.warn("Aviso ao sincronizar card de simulado:", err));
-                    }
-                }
-            } catch (err) {
-                console.warn("Aviso ao integrar simulado do card com Meus Simulados:", err);
-            }
-        }
-
-        window.abrirQuizPlayer(tituloSeguro, htmlFinal);
     };
 
     window.abrirQuizPlayer = (titulo, htmlContent) => {
@@ -8508,7 +8529,7 @@
                     if (item.origem === 'lib') {
                         window.abrirArquivoBiblioteca(item.raw);
                     } else if (item.tipo === 'quiz') {
-                        window.abrirQuizDoCard(item.raw);
+                        window.abrirQuizPlayer(item.titulo, item.raw.contentHTML || '');
                     } else {
                         window.abrirItem(item.raw.id);
                     }
