@@ -4982,7 +4982,7 @@
                     if(e.target.classList.contains('custom-checkbox') || e.target.closest('.btn-brain')) return;
                     
                     if(isQuiz) {
-                        window.abrirQuizPlayer(tituloSeguro, t.contentHTML || '');
+                        window.abrirQuizDoCard(t);
                     } else {
                         window.abrirItem(t.id);
                     }
@@ -5293,6 +5293,16 @@
                     snapArq.forEach(d => {
                         if (d.data().contentHTML) fontesHTML.unshift(d.data().contentHTML);
                     });
+                    if (!fontesHTML.some(h => /<img\b/i.test(h))) {
+                        const tituloNorm = normalizarTituloBase(tituloBase);
+                        const snapAllArq = await getDocs(collection(db, "planners", currentUID, "arquivos"));
+                        snapAllArq.forEach(d => {
+                            const ad = d.data();
+                            if (ad.contentHTML && normalizarTituloBase(ad.nome) === tituloNorm) {
+                                fontesHTML.unshift(ad.contentHTML);
+                            }
+                        });
+                    }
                 }
             } catch (e) {
                 console.warn("Aviso ao buscar imagens do resumo no Firestore:", e);
@@ -7412,26 +7422,127 @@
                 origemId: arquivoId
             });
 
-            // 2. Salva no Cronograma como tarefa de hoje
-            const today = new Date().getTime();
-            await addDoc(collection(db, "planners", currentUID, "tasks"), {
-                titulo: `[QUIZ] ${titulo}`,
-                tag: "SIMULADO",
-                contentHTML: quizHTML, 
-                targetDate: today,
-                concluido: false,
-                criadoEm: serverTimestamp(),
-                tipo: 'quiz',
-                quizId: quizRef.id
-            });
+            // 2. Sincroniza cards [QUIZ] existentes do mesmo assunto (ex: D+21 antigo sem imagens) e garante card de hoje
+            const todayDate = new Date();
+            const today = todayDate.getTime();
+            const tituloBaseNorm = normalizarTituloBase(titulo);
+            const tituloLimpoQuiz = (titulo || '').replace(/\[.*?\]/g, '').trim() || titulo;
+            let jaAtualizouHoje = false;
 
-            showFeedback("Simulado criado com sucesso!", false);
+            try {
+                const snapTasksQuiz = await getDocs(query(collection(db, "planners", currentUID, "tasks"), where("tipo", "==", "quiz")));
+                const syncPromises = [];
+                snapTasksQuiz.forEach(d => {
+                    const td = d.data();
+                    if (normalizarTituloBase(td.titulo) === tituloBaseNorm) {
+                        syncPromises.push(updateDoc(d.ref, {
+                            contentHTML: quizHTML,
+                            quizId: quizRef.id
+                        }));
+                        if (td.targetDate && isSameDay(new Date(td.targetDate), todayDate)) {
+                            jaAtualizouHoje = true;
+                        }
+                    }
+                });
+                if (syncPromises.length > 0) await Promise.all(syncPromises);
+            } catch (syncErr) {
+                console.warn("Aviso ao sincronizar cards de quiz existentes:", syncErr);
+            }
+
+            if (!jaAtualizouHoje) {
+                await addDoc(collection(db, "planners", currentUID, "tasks"), {
+                    titulo: `[QUIZ] ${tituloLimpoQuiz}`,
+                    tag: "SIMULADO",
+                    contentHTML: quizHTML, 
+                    targetDate: today,
+                    concluido: false,
+                    criadoEm: serverTimestamp(),
+                    tipo: 'quiz',
+                    quizId: quizRef.id
+                });
+            }
+
+            invalidarIndiceBuscaGlobal();
+            weekTasksCache.clear();
+            showFeedback("Simulado criado e sincronizado com o cronograma!", false);
             loadDataAndInit(); // Atualiza o board
             
         } catch(e) {
             console.error(e);
             showFeedback("Erro ao gerar quiz.", false);
         }
+    };
+
+    window.abrirQuizDoCard = async (task) => {
+        if (!task) return;
+        const tituloSeguro = task.titulo || 'Simulado';
+        let htmlFinal = task.contentHTML || '';
+
+        // Se o card do cronograma não tem imagens (ex: gerado antes de adicionar imagens no resumo),
+        // busca automaticamente a versão mais recente com imagens na coleção 'quizzes' (Meus Simulados)
+        // e sincroniza o card no Firestore para as próximas aberturas.
+        if (currentUID && !/<img\b/i.test(htmlFinal)) {
+            try {
+                let melhorQuiz = null;
+
+                // 1. Verifica o quizId vinculado diretamente ao card
+                if (task.quizId) {
+                    const qSnap = await getDoc(doc(db, "planners", currentUID, "quizzes", task.quizId));
+                    if (qSnap.exists()) {
+                        const qData = qSnap.data();
+                        if (qData.html && /<img\b/i.test(qData.html)) {
+                            melhorQuiz = { id: qSnap.id, html: qData.html };
+                        }
+                    }
+                }
+
+                // 2. Se ainda não achou com imagens, procura em 'quizzes' pelo mesmo assunto (mais recente primeiro)
+                if (!melhorQuiz) {
+                    const tituloBaseNorm = normalizarTituloBase(tituloSeguro);
+                    if (tituloBaseNorm) {
+                        const snapQuizzes = await getDocs(collection(db, "planners", currentUID, "quizzes"));
+                        const candidatos = [];
+                        snapQuizzes.forEach(d => {
+                            const qd = d.data();
+                            if (normalizarTituloBase(qd.titulo) === tituloBaseNorm && qd.html) {
+                                const ts = qd.criadoEm?.toMillis ? qd.criadoEm.toMillis() : (qd.criadoEm?.seconds ? qd.criadoEm.seconds * 1000 : 0);
+                                candidatos.push({
+                                    id: d.id,
+                                    html: qd.html,
+                                    temImg: /<img\b/i.test(qd.html),
+                                    ts
+                                });
+                            }
+                        });
+                        candidatos.sort((a, b) => (Number(b.temImg) - Number(a.temImg)) || (b.ts - a.ts));
+                        if (candidatos.length > 0 && (candidatos[0].temImg || !htmlFinal)) {
+                            melhorQuiz = candidatos[0];
+                        }
+                    }
+                }
+
+                if (melhorQuiz && melhorQuiz.html) {
+                    htmlFinal = melhorQuiz.html;
+                    task.contentHTML = htmlFinal;
+                    task.quizId = melhorQuiz.id;
+                    const cached = allTasksCache.find(t => t.id === task.id);
+                    if (cached) {
+                        cached.contentHTML = htmlFinal;
+                        cached.quizId = melhorQuiz.id;
+                    }
+                    if (task.id) {
+                        updateDoc(doc(db, "planners", currentUID, "tasks", task.id), {
+                            contentHTML: htmlFinal,
+                            quizId: melhorQuiz.id
+                        }).catch(err => console.warn("Aviso ao sincronizar card de simulado:", err));
+                    }
+                }
+            } catch (err) {
+                console.warn("Aviso ao integrar simulado do card com Meus Simulados:", err);
+            }
+        }
+
+        window.abrirQuizPlayer(tituloSeguro, htmlFinal);
     };
 
     window.abrirQuizPlayer = (titulo, htmlContent) => {
@@ -8397,7 +8508,7 @@
                     if (item.origem === 'lib') {
                         window.abrirArquivoBiblioteca(item.raw);
                     } else if (item.tipo === 'quiz') {
-                        window.abrirQuizPlayer(item.titulo, item.raw.contentHTML || '');
+                        window.abrirQuizDoCard(item.raw);
                     } else {
                         window.abrirItem(item.raw.id);
                     }
