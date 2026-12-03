@@ -14,6 +14,7 @@
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
     <script>pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';</script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf_viewer.min.css">
@@ -1065,6 +1066,18 @@
                             <button class="view-option-item" id="btnMarcadorLeitura" onclick="window.fecharViewOptionsMenu(); window.alternarMarcadorLeitura()" title="Marcar ou desmarcar o parágrafo onde parou">
                                 <i class="fas fa-bookmark" style="color:#eab308;"></i> <span id="lblMarcadorLeitura">Marcar onde parei</span>
                             </button>
+                            <button class="view-option-item" id="btnAuditarAula" onclick="window.fecharViewOptionsMenu(); window.iniciarAuditoriaAula()" title="Comparar resumo da gravação com o PDF/PPTX e a literatura médica">
+                                <i class="fas fa-stethoscope" style="color:#0f766e;"></i> Auditar Aula
+                            </button>
+                            <button class="view-option-item" id="btnConectarMaterialEstudo" style="display:none;" onclick="window.fecharViewOptionsMenu(); window.conectarMaterialComEstudo()" title="Conectar esta aula (PDF/PPTX) a um estudo da Biblioteca">
+                                <i class="fas fa-link" style="color:#2563eb;"></i> Conectar a um Estudo
+                            </button>
+                            <button class="view-option-item" id="btnVisualizarMaterialConectado" style="display:none;" onclick="window.fecharViewOptionsMenu(); window.visualizarMaterialConectado()" title="Abrir o resumo slide a slide/página a página do PDF/PPTX conectado">
+                                <i class="fas fa-file-powerpoint" style="color:#7c3aed;"></i> Visualizar Material Conectado
+                            </button>
+                            <button class="view-option-item" id="btnAlertaCorrecoesAuditoria" style="display:none; color:#dc2626; font-weight:600;" onclick="window.fecharViewOptionsMenu(); window.abrirOuAplicarCorrecoesAuditoria()" title="Ver erros da auditoria e destacar correções em vermelho no resumo">
+                                <i class="fas fa-exclamation-triangle" style="color:#dc2626;"></i> <span id="lblAlertaCorrecoesAuditoria">Correções da Auditoria</span>
+                            </button>
                             <div class="view-option-divider"></div>
                             <button class="view-option-item danger" id="btnExcluirEstudo">
                                 <i class="fas fa-trash"></i> Excluir Estudo
@@ -1526,8 +1539,8 @@
 
             <div style="display:flex; gap: 10px;">
                 <button class="btn-action" id="btnNovoAssunto"><i class="fas fa-plus"></i> Novo Estudo</button>
-                <input type="file" id="pdfInput" hidden accept="application/pdf">
-                <label for="pdfInput" class="btn-action btn-primary"><i class="fas fa-cloud-upload-alt"></i> Upload PDF</label>
+                <input type="file" id="pdfInput" hidden accept=".pdf,.pptx,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation">
+                <label for="pdfInput" class="btn-action btn-primary" title="Enviar aula em PDF ou PowerPoint (PPTX) com resumo detalhado e extração de imagens"><i class="fas fa-cloud-upload-alt"></i> Upload da Aula</label>
             </div>
         </div>
 
@@ -5152,44 +5165,380 @@
     };
 
 
+    // =================================================================
+    // 📚 UPLOAD DA AULA (PDF ou PPTX) — Resumo Slide/Página + Imagens + Visão IA
+    // =================================================================
+    function blobParaBase64Puro(blob) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => {
+                const res = String(reader.result || "");
+                const idx = res.indexOf(",");
+                resolve(idx !== -1 ? res.slice(idx + 1) : res);
+            };
+            reader.onerror = reject;
+            reader.readAsDataURL(blob);
+        });
+    }
+
+    function verificarDimensaoImagemBlob(blob) {
+        return new Promise((resolve) => {
+            const urlObj = URL.createObjectURL(blob);
+            const img = new Image();
+            img.onload = () => {
+                URL.revokeObjectURL(urlObj);
+                resolve({ width: img.naturalWidth || 0, height: img.naturalHeight || 0 });
+            };
+            img.onerror = () => {
+                URL.revokeObjectURL(urlObj);
+                resolve({ width: 0, height: 0 });
+            };
+            img.src = urlObj;
+        });
+    }
+
+    async function extrairPaginasEImagensDePPTX(file) {
+        if (typeof window.JSZip === "undefined") {
+            throw new Error("Biblioteca JSZip não carregada para leitura de PPTX.");
+        }
+        const zip = await window.JSZip.loadAsync(await file.arrayBuffer());
+        const slideFiles = Object.keys(zip.files)
+            .filter(p => /^ppt\/slides\/slide\d+\.xml$/i.test(p))
+            .sort((a, b) => {
+                const na = Number((a.match(/slide(\d+)\.xml/i) || [])[1] || 0);
+                const nb = Number((b.match(/slide(\d+)\.xml/i) || [])[1] || 0);
+                return na - nb;
+            });
+
+        const parser = new DOMParser();
+        const contagemMedia = new Map();
+        const slidesBrutos = [];
+
+        for (let i = 0; i < slideFiles.length; i++) {
+            const slidePath = slideFiles[i];
+            const slideNum = i + 1;
+            const xmlStr = await zip.files[slidePath].async("string");
+            const xmlDoc = parser.parseFromString(xmlStr, "application/xml");
+
+            // Extrai texto organizado por parágrafos <a:p>
+            const paragrafos = [];
+            const pNodes = xmlDoc.getElementsByTagNameNS("*", "p");
+            for (const pNode of pNodes) {
+                const tNodes = pNode.getElementsByTagNameNS("*", "t");
+                let linha = "";
+                for (const tNode of tNodes) linha += tNode.textContent || "";
+                if (linha.trim()) paragrafos.push(linha.trim());
+            }
+            const texto = paragrafos.join("\n");
+
+            // Mapeia imagens referenciadas neste slide via _rels
+            const relsPath = slidePath.replace("ppt/slides/", "ppt/slides/_rels/") + ".rels";
+            const midiasSlide = [];
+            if (zip.files[relsPath]) {
+                const relXmlStr = await zip.files[relsPath].async("string");
+                const relDoc = parser.parseFromString(relXmlStr, "application/xml");
+                const rels = relDoc.getElementsByTagName("Relationship");
+                for (const rel of rels) {
+                    const type = rel.getAttribute("Type") || "";
+                    const target = rel.getAttribute("Target") || "";
+                    if (!type.endsWith("/image") || !target) continue;
+                    const normTarget = target.replace(/^\.\.\//, "ppt/").replace(/^\//, "");
+                    const mediaPath = normTarget.startsWith("ppt/") ? normTarget : `ppt/media/${normTarget.split("/").pop()}`;
+                    if (zip.files[mediaPath] && /\.(png|jpe?g|webp|gif)$/i.test(mediaPath)) {
+                        midiasSlide.push(mediaPath);
+                        contagemMedia.set(mediaPath, (contagemMedia.get(mediaPath) || 0) + 1);
+                    }
+                }
+            }
+            slidesBrutos.push({ numero: slideNum, texto, midias: Array.from(new Set(midiasSlide)) });
+        }
+
+        // Filtra logotipos repetidos em muitos slides (> 3 slides) e imagens minúsculas
+        const paginas = [];
+        const midiasJaUsadas = new Set();
+        for (const s of slidesBrutos) {
+            const blobsSlide = [];
+            for (const mPath of s.midias) {
+                if ((contagemMedia.get(mPath) || 0) > 3) continue; // Provável logo institucional do template
+                if (midiasJaUsadas.has(mPath)) continue;
+                try {
+                    const rawBlob = await zip.files[mPath].async("blob");
+                    const ext = mPath.split(".").pop().toLowerCase();
+                    const mime = ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg";
+                    const typedBlob = new Blob([rawBlob], { type: mime });
+                    const dims = await verificarDimensaoImagemBlob(typedBlob);
+                    if (dims.width < 120 || dims.height < 120) continue;
+                    midiasJaUsadas.add(mPath);
+                    blobsSlide.push({
+                        blob: typedBlob,
+                        name: `slide_${s.numero}_${mPath.split("/").pop()}`
+                    });
+                } catch (_) {}
+            }
+            paginas.push({ numero: s.numero, texto: s.texto, blobs: blobsSlide });
+        }
+        return paginas;
+    }
+
+    async function extrairPaginasEImagensDePDF(file) {
+        const arrayBuf = await file.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data: arrayBuf }).promise;
+        const paginas = [];
+        const imgsVistasAssinatura = new Set();
+
+        for (let p = 1; p <= pdf.numPages; p++) {
+            const page = await pdf.getPage(p);
+            const txtContent = await page.getTextContent();
+            const texto = (txtContent.items || []).map(it => it.str || "").join(" ").replace(/\s+/g, " ").trim();
+
+            const blobsPagina = [];
+            try {
+                const opList = await page.getOperatorList();
+                const fnArray = opList.fnArray || [];
+                const argsArray = opList.argsArray || [];
+                const OPS = pdfjsLib.OPS || {};
+
+                for (let k = 0; k < fnArray.length; k++) {
+                    const fn = fnArray[k];
+                    let imgObj = null;
+                    if (fn === OPS.paintImageXObject || fn === OPS.paintJpegXObject) {
+                        const objName = argsArray[k]?.[0];
+                        if (!objName) continue;
+                        imgObj = await new Promise((res) => {
+                            try {
+                                page.objs.get(objName, (obj) => res(obj || null));
+                            } catch (_) { res(null); }
+                        });
+                    } else if (fn === OPS.paintInlineImageXObject) {
+                        imgObj = argsArray[k]?.[0] || null;
+                    }
+
+                    if (!imgObj || !imgObj.width || !imgObj.height) continue;
+                    if (imgObj.width < 120 || imgObj.height < 120) continue;
+                    const assinatura = `${imgObj.width}x${imgObj.height}_${imgObj.data ? imgObj.data.length : "bmp"}`;
+                    if (imgsVistasAssinatura.has(assinatura)) continue;
+
+                    const canvas = document.createElement("canvas");
+                    canvas.width = imgObj.width;
+                    canvas.height = imgObj.height;
+                    const ctx2d = canvas.getContext("2d");
+
+                    let desenhou = false;
+                    if (imgObj.bitmap) {
+                        ctx2d.drawImage(imgObj.bitmap, 0, 0);
+                        desenhou = true;
+                    } else if (imgObj.data) {
+                        const imgData = ctx2d.createImageData(imgObj.width, imgObj.height);
+                        const srcData = imgObj.data;
+                        const dst = imgData.data;
+                        const numPixels = imgObj.width * imgObj.height;
+                        if (srcData.length === numPixels * 4) {
+                            dst.set(srcData);
+                            desenhou = true;
+                        } else if (srcData.length === numPixels * 3) {
+                            for (let px = 0, sIdx = 0, dIdx = 0; px < numPixels; px++, sIdx += 3, dIdx += 4) {
+                                dst[dIdx] = srcData[sIdx];
+                                dst[dIdx + 1] = srcData[sIdx + 1];
+                                dst[dIdx + 2] = srcData[sIdx + 2];
+                                dst[dIdx + 3] = 255;
+                            }
+                            desenhou = true;
+                        } else if (srcData.length === numPixels) {
+                            for (let px = 0, dIdx = 0; px < numPixels; px++, dIdx += 4) {
+                                const v = srcData[px];
+                                dst[dIdx] = v; dst[dIdx + 1] = v; dst[dIdx + 2] = v; dst[dIdx + 3] = 255;
+                            }
+                            desenhou = true;
+                        }
+                        if (desenhou) ctx2d.putImageData(imgData, 0, 0);
+                    }
+
+                    if (desenhou) {
+                        const blob = await new Promise(res => canvas.toBlob(res, "image/jpeg", 0.86));
+                        if (blob && blob.size > 4000) {
+                            imgsVistasAssinatura.add(assinatura);
+                            blobsPagina.push({ blob, name: `pag_${p}_img_${blobsPagina.length + 1}.jpg` });
+                        }
+                    }
+                }
+            } catch (errImgPdf) {
+                console.warn(`Aviso extração de imagens pág ${p}:`, errImgPdf);
+            }
+
+            paginas.push({ numero: p, texto, blobs: blobsPagina });
+        }
+        return paginas;
+    }
+
+    function montarBlocoHtmlImagemAula(imgObj) {
+        const urlSafe = String(imgObj.url || "").replace(/"/g, "&quot;");
+        const descSafe = String(imgObj.descricao || "Figura clínica da aula").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+        const badgeSuposta = imgObj.suposta
+            ? ' <span style="display:inline-block; font-size:11px; color:#b45309; background:#fef3c7; padding:1px 6px; border-radius:4px; font-style:normal;">Suposição IA</span>'
+            : '';
+        return `<p class="bloco-imagens-ia" style="text-align:center; margin:18px 0 6px 0;"><img referrerpolicy="no-referrer" src="${urlSafe}" alt="${descSafe}" style="max-width:100%; border-radius:8px;"></p>` +
+               `<p class="bloco-imagens-ia" style="text-align:center; font-size:12px; color:#666; margin-bottom:18px; font-style:italic;"><strong>${descSafe}</strong>${badgeSuposta}</p>`;
+    }
+
     document.getElementById("pdfInput").onchange = async (e) => {
         if (!isPremium) { mostrarModalUpgrade(); e.target.value = ''; return; }
         const file = e.target.files[0];
         if (!file) return;
-        const tag = prompt("Qual a matéria?", "Geral") || "Geral";
-        showFeedback("Enviando PDF (Cloudflare R2)...", true);
+
+        const ehPptx = file.name.toLowerCase().endsWith(".pptx") ||
+            file.type === "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+        const ehPdf = file.name.toLowerCase().endsWith(".pdf") || file.type === "application/pdf";
+        if (!ehPptx && !ehPdf) {
+            alert("Envie um arquivo de aula em PDF ou PowerPoint (.pptx).");
+            e.target.value = '';
+            return;
+        }
+
+        const formato = ehPptx ? "PPTX" : "PDF";
+        const nomeLimpoBase = file.name.replace(/\.(pdf|pptx)$/i, "").trim();
+        const tag = (prompt("Qual a matéria desta aula?", "Clínica Médica") || "Geral").trim().toUpperCase();
 
         try {
-            const url = await uploadMediaViaWorker(file, "pdfs");
+            showFeedback(`☁️ Enviando ${formato} da aula para o Cloudflare R2...`, true);
+            const urlOriginal = await uploadMediaViaWorker(file, "pdfs");
+
+            showFeedback(`📖 Extraindo texto e imagens ${ehPptx ? "slide a slide" : "página a página"}...`, true);
+            const paginasBrutas = ehPptx
+                ? await extrairPaginasEImagensDePPTX(file)
+                : await extrairPaginasEImagensDePDF(file);
+
+            const MAX_IMAGENS_AULA = 24;
+            const imagensExtraidasFinais = [];
+            const paginasParaIA = [];
+            let imgGlobalId = 0;
+
+            for (let idxP = 0; idxP < paginasBrutas.length; idxP++) {
+                const pag = paginasBrutas[idxP];
+                const imgsDaPagina = [];
+
+                for (const bItem of (pag.blobs || [])) {
+                    if (imagensExtraidasFinais.length >= MAX_IMAGENS_AULA) break;
+                    try {
+                        showFeedback(`👁️ Analisando imagem ${imagensExtraidasFinais.length + 1} (${ehPptx ? "Slide" : "Pág."} ${pag.numero}/${paginasBrutas.length})...`, true);
+                        const fileCompactado = await compactarImagem(new File([bItem.blob], bItem.name, { type: bItem.blob.type || "image/jpeg" }));
+                        const imgB64 = await blobParaBase64Puro(fileCompactado);
+
+                        const descRes = await callWorker({
+                            action: "descrever_imagem_aula",
+                            imagemBase64: imgB64,
+                            mimeType: fileCompactado.type || "image/jpeg",
+                            contextoPagina: pag.texto || "",
+                            paginaNum: pag.numero,
+                            tituloAula: nomeLimpoBase,
+                            formato
+                        }, `descrever_img_pag_${pag.numero}`);
+
+                        if (descRes && descRes.relevante === false) {
+                            continue; // Ignora logos/ícones decorativos
+                        }
+
+                        const urlImgR2 = await uploadMediaViaWorker(fileCompactado, "editor_images");
+                        const imgRegistro = {
+                            id: imgGlobalId++,
+                            pagina: pag.numero,
+                            url: urlImgR2,
+                            descricao: descRes?.descricao || `Figura clínica (${ehPptx ? "Slide" : "Página"} ${pag.numero})`,
+                            suposta: Boolean(descRes?.suposta)
+                        };
+                        imagensExtraidasFinais.push(imgRegistro);
+                        imgsDaPagina.push(imgRegistro);
+                    } catch (errImg) {
+                        console.warn("Aviso ao processar imagem da aula:", errImg);
+                    }
+                }
+
+                paginasParaIA.push({
+                    numero: pag.numero,
+                    texto: pag.texto,
+                    imagens: imgsDaPagina.map(im => ({ id: im.id, descricao: im.descricao, suposta: im.suposta }))
+                });
+            }
+
+            showFeedback(`🧠 Gerando resumo detalhado ${ehPptx ? "slide a slide" : "página a página"}...`, true);
+            const resResumo = await callWorker({
+                action: "resumir_aula_estruturada",
+                titulo: nomeLimpoBase,
+                formato,
+                paginas: paginasParaIA
+            }, "resumir_aula_estruturada");
+
+            const mdBruto = resResumo?.markdown || `# ${nomeLimpoBase}\n\nConteúdo da aula enviado.`;
+            let htmlResumo = typeof marked !== "undefined" ? marked.parse(mdBruto) : `<p>${mdBruto}</p>`;
+            if (typeof DOMPurify !== "undefined") {
+                htmlResumo = DOMPurify.sanitize(htmlResumo);
+            }
+
+            // Substitui os marcadores {{IMG_AULA_N}} pelas imagens do R2 + descrições
+            const idsInseridos = new Set();
+            imagensExtraidasFinais.forEach((im) => {
+                const blocoHtml = montarBlocoHtmlImagemAula(im);
+                const regexMarcador = new RegExp(`(?:<p>\s*)?\{\{\s*IMG_AULA_${im.id}\s*\}\}(?:\s*<\/p>)?`, "gi");
+                if (regexMarcador.test(htmlResumo)) {
+                    htmlResumo = htmlResumo.replace(regexMarcador, blocoHtml);
+                    idsInseridos.add(im.id);
+                }
+            });
+
+            // Garante que nenhuma imagem clínica relevante fique de fora caso a IA omita o marcador
+            const sobras = imagensExtraidasFinais.filter(im => !idsInseridos.has(im.id));
+            if (sobras.length > 0) {
+                htmlResumo += `<h3>Figuras Complementares da Aula</h3>` + sobras.map(montarBlocoHtmlImagemAula).join("");
+            }
+
             const now = new Date();
             const d0 = now.getTime();
             const d1 = new Date(now).setDate(now.getDate() + 1);
             const d7 = new Date(now).setDate(now.getDate() + 7);
             const d21 = new Date(now).setDate(now.getDate() + 21);
-            
+
             const ciclos = [
-                { n: `[REC] ${file.name}`, t: d0 }, { n: `[D+1] ${file.name}`, t: d1 },
-                { n: `[D+7] ${file.name}`, t: d7 }, { n: `[D+21] ${file.name}`, t: d21 }
+                { n: `[REC] ${nomeLimpoBase}`, t: d0 },
+                { n: `[D+1] ${nomeLimpoBase}`, t: d1 },
+                { n: `[D+7] ${nomeLimpoBase}`, t: d7 },
+                { n: `[D+21] ${nomeLimpoBase}`, t: d21 }
             ];
 
-            await addDoc(collection(db, "planners", currentUID, "arquivos"), { 
-                nome: file.name, url, tag: tag.toUpperCase(), data: d0, tipo: 'pdf' 
+            await addDoc(collection(db, "planners", currentUID, "arquivos"), {
+                nome: nomeLimpoBase,
+                url: urlOriginal,
+                tag: tag,
+                data: d0,
+                tipo: ehPptx ? 'pptx' : 'pdf',
+                isMaterialAula: true,
+                formatoOriginal: formato,
+                contentHTML: htmlResumo,
+                imagensExtraidas: imagensExtraidasFinais
             });
 
-            for(const c of ciclos) {
-                await addDoc(collection(db, "planners", currentUID, "tasks"), { 
-                    titulo: c.n, tag: tag.toUpperCase(), pdfUrl: url, targetDate: c.t, 
-                    concluido: false, criadoEm: serverTimestamp(), tipo: 'pdf' 
+            for (const c of ciclos) {
+                await addDoc(collection(db, "planners", currentUID, "tasks"), {
+                    titulo: c.n,
+                    tag: tag,
+                    pdfUrl: urlOriginal,
+                    targetDate: c.t,
+                    concluido: false,
+                    criadoEm: serverTimestamp(),
+                    tipo: ehPptx ? 'pptx' : 'pdf',
+                    isMaterialAula: true,
+                    formatoOriginal: formato,
+                    contentHTML: htmlResumo,
+                    imagensExtraidas: imagensExtraidasFinais
                 });
             }
+
             invalidarIndiceBuscaGlobal();
-            showFeedback("PDF salvo com sucesso!", false);
+            showFeedback(`✅ Aula (${formato}) resumida com ${imagensExtraidasFinais.length} imagem(ns)!`, false);
             loadDataAndInit();
             carregarBiblioteca();
         } catch (err) {
-            console.error("Erro no upload de PDF:", err);
-            showFeedback("Erro ao enviar PDF.", false);
-            alert("Não foi possível enviar o PDF: " + (err?.message || "Erro desconhecido."));
+            console.error("Erro no Upload da Aula:", err);
+            showFeedback("Erro ao processar aula.", false);
+            alert("Não foi possível processar a aula: " + (err?.message || "Erro desconhecido."));
         } finally {
             e.target.value = '';
         }
@@ -5363,6 +5712,58 @@
                 });
             });
         });
+
+        // Também incorpora imagens extraídas de material (PDF/PPTX) conectado ao estudo, com suas descrições obrigatórias
+        const adicionarImagensMaterialConectado = (listaImgs) => {
+            if (!Array.isArray(listaImgs)) return;
+            listaImgs.forEach(im => {
+                const src = (im?.url || "").trim();
+                if (!src || src.startsWith("data:") || urlsVistas.has(src)) return;
+                urlsVistas.add(src);
+                imagensResumo.push({
+                    url: src,
+                    descricao: (im.descricao || "Figura clínica extraída do material da aula").slice(0, 260)
+                });
+            });
+        };
+
+        const candidatosMat = [];
+        if (arquivoId) {
+            const tDir = allTasksCache.find(t => t.id === arquivoId);
+            if (tDir) candidatosMat.push(tDir);
+            const aDir = bibliotecaCache.find(a => a.id === arquivoId);
+            if (aDir) candidatosMat.push(aDir);
+        }
+        if (tituloBase) {
+            allTasksCache.forEach(t => {
+                if (t.tipo !== 'quiz' && (t.titulo || "").replace(/\[.*?\]/g, "").trim() === tituloBase) candidatosMat.push(t);
+            });
+            bibliotecaCache.forEach(a => {
+                if ((a.nome || "").trim() === tituloBase) candidatosMat.push(a);
+            });
+        }
+        const idsMateriaisConectados = new Set();
+        candidatosMat.forEach(obj => {
+            if (Array.isArray(obj.imagensExtraidas)) adicionarImagensMaterialConectado(obj.imagensExtraidas);
+            if (Array.isArray(obj.imagensMaterialConectado)) adicionarImagensMaterialConectado(obj.imagensMaterialConectado);
+            if (obj.materialConectadoId) idsMateriaisConectados.add(obj.materialConectadoId);
+        });
+        if (idsMateriaisConectados.size > 0 && currentUID) {
+            for (const matId of idsMateriaisConectados) {
+                try {
+                    const matCache = bibliotecaCache.find(a => a.id === matId);
+                    if (matCache && Array.isArray(matCache.imagensExtraidas)) {
+                        adicionarImagensMaterialConectado(matCache.imagensExtraidas);
+                    } else {
+                        const snapMat = await getDoc(doc(db, "planners", currentUID, "arquivos", matId));
+                        if (snapMat.exists()) {
+                            const md = snapMat.data();
+                            if (Array.isArray(md.imagensExtraidas)) adicionarImagensMaterialConectado(md.imagensExtraidas);
+                        }
+                    }
+                } catch (_) {}
+            }
+        }
 
         const htmlParaTexto = fontesHTML[0] || htmlFallback || "";
         return { htmlParaTexto, imagensResumo };
@@ -6347,6 +6748,45 @@
         initPDF(url);
     }
 
+    let currentViewedItemData = null;
+
+    function itemEhMaterialAula(obj) {
+        if (!obj || typeof obj !== "object") return false;
+        return Boolean(obj.isMaterialAula || obj.tipo === 'pdf' || obj.tipo === 'pptx' || obj.pdfUrl || (obj.url && !obj.contentHTML));
+    }
+
+    function renderizarBarraMaterialOriginal(container, urlOriginal, formato) {
+        if (!urlOriginal) return;
+        const bar = document.createElement('div');
+        bar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 16px;background:var(--bg-hover,#f8fafc);border-bottom:1px solid var(--border-color,#e5e7eb);font-size:12.5px;flex-shrink:0;';
+        bar.innerHTML = `
+            <span style="opacity:0.8;"><i class="fas fa-layer-group" style="margin-right:6px;color:#7c3aed;"></i>Resumo estruturado da aula (${formato || 'PDF/PPTX'}) com imagens extraídas</span>
+            <a href="${urlOriginal.replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="btn-action" style="font-size:12px;padding:4px 10px;text-decoration:none;"><i class="fas fa-external-link-alt"></i> Abrir arquivo original</a>
+        `;
+        container.prepend(bar);
+    }
+
+    function atualizarMenuOpcoesAula(itemData) {
+        currentViewedItemData = itemData || null;
+        const ehMaterial = itemEhMaterialAula(itemData);
+        const btnConectar = document.getElementById('btnConectarMaterialEstudo');
+        const btnVerMat = document.getElementById('btnVisualizarMaterialConectado');
+        const btnAlerta = document.getElementById('btnAlertaCorrecoesAuditoria');
+        const lblAlerta = document.getElementById('lblAlertaCorrecoesAuditoria');
+
+        if (btnConectar) btnConectar.style.display = ehMaterial ? 'flex' : 'none';
+        if (btnVerMat) btnVerMat.style.display = (!ehMaterial && itemData?.materialConectadoId) ? 'flex' : 'none';
+
+        const aud = itemData?.auditoriaResultado;
+        const temErros = Boolean(aud && aud.temErros && Array.isArray(aud.inconsistencias) && aud.inconsistencias.length > 0);
+        if (btnAlerta) {
+            btnAlerta.style.display = temErros ? 'flex' : 'none';
+            if (lblAlerta && temErros) {
+                lblAlerta.textContent = `Correções da Auditoria (${aud.inconsistencias.length})`;
+            }
+        }
+    }
+
     window.abrirArquivoBiblioteca = (fileData) => {
         viewingLibraryId = fileData.id; // <--- GUARDA O ID DO ARQUIVO
         editingDocId = null; // GARANTE QUE NÃO É TAREFA
@@ -6356,8 +6796,17 @@
         document.getElementById('viewTagDisplay').textContent = fileData.tag || 'GERAL';
         document.getElementById('modalView').style.display = 'flex';
         mostrarOpcoesVisualizadorUnificadas(true);
+        atualizarMenuOpcoesAula(fileData);
 
-        if (fileData.tipo === 'pdf') {
+        if (fileData.isMaterialAula && fileData.contentHTML) {
+            const icone = fileData.formatoOriginal === 'PPTX' || fileData.tipo === 'pptx'
+                ? '<i class="far fa-file-powerpoint" style="color:#d97706; font-size:20px;"></i>'
+                : '<i class="far fa-file-pdf" style="color:#d44c47; font-size:20px;"></i>';
+            document.getElementById('viewTypeIcon').innerHTML = icone;
+            renderQuillContent(container, fileData);
+            renderizarBarraMaterialOriginal(container, fileData.url, fileData.formatoOriginal || (fileData.tipo === 'pptx' ? 'PPTX' : 'PDF'));
+            window.inicializarMarcadorParaItem(fileData, 'texto');
+        } else if (fileData.tipo === 'pdf') {
             document.getElementById('viewTypeIcon').innerHTML = '<i class="far fa-file-pdf" style="color:#d44c47; font-size:20px;"></i>';
             renderizarVisualizadorPDF(container, fileData.url);
             window.inicializarMarcadorParaItem(fileData, 'pdf');
@@ -6383,8 +6832,17 @@
         editingDocId = id;
         viewingLibraryId = null; // <--- LIMPA ID DA BIBLIOTECA
         mostrarOpcoesVisualizadorUnificadas(true);
+        atualizarMenuOpcoesAula(data);
 
-        if (data.pdfUrl) {
+        if (data.isMaterialAula && data.contentHTML) {
+            const icone = data.formatoOriginal === 'PPTX' || data.tipo === 'pptx'
+                ? '<i class="far fa-file-powerpoint" style="color:#d97706; font-size:20px;"></i>'
+                : '<i class="far fa-file-pdf" style="color:#d44c47; font-size:20px;"></i>';
+            document.getElementById('viewTypeIcon').innerHTML = icone;
+            renderQuillContent(container, data);
+            renderizarBarraMaterialOriginal(container, data.pdfUrl || data.url, data.formatoOriginal || (data.tipo === 'pptx' ? 'PPTX' : 'PDF'));
+            window.inicializarMarcadorParaItem(data, 'texto');
+        } else if (data.pdfUrl) {
             document.getElementById('viewTypeIcon').innerHTML = '<i class="far fa-file-pdf" style="color:#d44c47; font-size:20px;"></i>';
             renderizarVisualizadorPDF(container, data.pdfUrl);
             window.inicializarMarcadorParaItem(data, 'pdf');
@@ -6393,6 +6851,456 @@
             renderQuillContent(container, data);
             window.inicializarMarcadorParaItem(data, 'texto');
         }
+    };
+
+    // =================================================================
+    // 🔗 CONEXÃO MATERIAL (PDF/PPTX) <-> ESTUDO + 🩺 AUDITORIA CLÍNICA
+    // =================================================================
+    async function listarArquivosBibliotecaAtualizados() {
+        const snap = await getDocs(collection(db, "planners", currentUID, "arquivos"));
+        const lista = [];
+        snap.forEach(d => lista.push({ id: d.id, ...d.data() }));
+        lista.sort((a, b) => (b.data || 0) - (a.data || 0));
+        return lista;
+    }
+
+    function abrirSeletorConexaoModal(tituloModal, subtitulo, opcoes, preSelecionadoId = "") {
+        return new Promise((resolve) => {
+            const old = document.getElementById('modalSeletorConexaoAula');
+            if (old) old.remove();
+
+            const overlay = document.createElement('div');
+            overlay.id = 'modalSeletorConexaoAula';
+            overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.6);z-index:100000;display:flex;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(2px);';
+
+            const box = document.createElement('div');
+            box.style.cssText = 'background:var(--bg-card,#fff);color:var(--text-main,#1f2937);max-width:520px;width:100%;max-height:82vh;display:flex;flex-direction:column;border-radius:14px;padding:20px 22px;box-shadow:0 20px 50px rgba(0,0,0,0.28);border:1px solid var(--border-color,#e5e7eb);';
+
+            const optsHtml = opcoes.map(op => {
+                const badge = op.formatoOriginal || (op.tipo === 'pptx' ? 'PPTX' : op.tipo === 'pdf' ? 'PDF' : 'ESTUDO');
+                const sel = op.id === preSelecionadoId ? 'border:2px solid #2563eb; background:rgba(37,99,235,0.06);' : 'border:1px solid var(--border-color,#e5e7eb);';
+                return `<button type="button" class="item-seletor-aula" data-id="${op.id}" style="text-align:left;width:100%;padding:11px 13px;border-radius:10px;${sel}background:transparent;color:inherit;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;">
+                    <div style="min-width:0;">
+                        <div style="font-weight:600;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${String(op.nome || 'Sem título').replace(/</g, '&lt;')}</div>
+                        <div style="font-size:11.5px;opacity:0.7;">${String(op.tag || 'GERAL').replace(/</g, '&lt;')}</div>
+                    </div>
+                    <span style="font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:6px;background:var(--bg-hover,#f1f5f9);flex-shrink:0;">${badge}</span>
+                </button>`;
+            }).join('');
+
+            box.innerHTML = `
+                <div style="font-size:16.5px;font-weight:700;margin-bottom:4px;">${tituloModal}</div>
+                <p style="font-size:12.5px;opacity:0.78;margin:0 0 12px 0;">${subtitulo}</p>
+                <input type="text" id="buscaSeletorConexao" placeholder="Filtrar por nome ou matéria..." style="width:100%;padding:8px 11px;border-radius:8px;border:1px solid var(--border-color,#d1d5db);margin-bottom:10px;background:transparent;color:inherit;font-size:13px;box-sizing:border-box;">
+                <div id="listaSeletorConexao" style="display:flex;flex-direction:column;gap:7px;overflow-y:auto;flex:1;padding-right:2px;">
+                    ${optsHtml || '<p style="font-size:13px;opacity:0.7;text-align:center;padding:20px 0;">Nenhum material compatível encontrado na Biblioteca.</p>'}
+                </div>
+                <div style="display:flex;justify-content:flex-end;margin-top:14px;">
+                    <button type="button" id="btnFecharSeletorConexao" style="padding:7px 14px;border-radius:8px;border:1px solid var(--border-color,#d1d5db);background:transparent;color:inherit;cursor:pointer;font-size:13px;">Cancelar</button>
+                </div>
+            `;
+            overlay.appendChild(box);
+            document.body.appendChild(overlay);
+
+            const finalizar = (val) => { overlay.remove(); resolve(val); };
+            box.querySelector('#btnFecharSeletorConexao').onclick = () => finalizar(null);
+            overlay.onclick = (ev) => { if (ev.target === overlay) finalizar(null); };
+
+            const inputBusca = box.querySelector('#buscaSeletorConexao');
+            inputBusca.oninput = () => {
+                const q = inputBusca.value.trim().toLowerCase();
+                box.querySelectorAll('.item-seletor-aula').forEach(btn => {
+                    btn.style.display = btn.textContent.toLowerCase().includes(q) ? 'flex' : 'none';
+                });
+            };
+            box.querySelectorAll('.item-seletor-aula').forEach(btn => {
+                btn.onclick = () => {
+                    const chosen = opcoes.find(o => o.id === btn.dataset.id) || null;
+                    finalizar(chosen);
+                };
+            });
+        });
+    }
+
+    async function vincularEstudoEMaterialNoFirestore(estudoArq, materialArq) {
+        const updates = [];
+        const imgsMat = Array.isArray(materialArq.imagensExtraidas) ? materialArq.imagensExtraidas : [];
+        const patchEstudo = {
+            materialConectadoId: materialArq.id,
+            materialConectadoNome: materialArq.nome || "Material da Aula",
+            imagensMaterialConectado: imgsMat
+        };
+        const patchMaterial = {
+            estudoConectadoId: estudoArq.id,
+            estudoConectadoNome: estudoArq.nome || "Estudo"
+        };
+
+        updates.push(updateDoc(doc(db, "planners", currentUID, "arquivos", estudoArq.id), patchEstudo));
+        updates.push(updateDoc(doc(db, "planners", currentUID, "arquivos", materialArq.id), patchMaterial));
+
+        const estudoNorm = normalizarTituloBase(estudoArq.nome || "");
+        const matNorm = normalizarTituloBase(materialArq.nome || "");
+        const snapTasks = await getDocs(collection(db, "planners", currentUID, "tasks"));
+        snapTasks.forEach(d => {
+            const td = d.data();
+            const tNorm = normalizarTituloBase(td.titulo || "");
+            if (td.tipo !== 'quiz' && !itemEhMaterialAula(td) && tNorm === estudoNorm) {
+                updates.push(updateDoc(d.ref, patchEstudo));
+            } else if (itemEhMaterialAula(td) && tNorm === matNorm) {
+                updates.push(updateDoc(d.ref, patchMaterial));
+            }
+        });
+
+        await Promise.all(updates);
+        if (currentViewedItemData) {
+            if (itemEhMaterialAula(currentViewedItemData)) {
+                Object.assign(currentViewedItemData, patchMaterial);
+            } else {
+                Object.assign(currentViewedItemData, patchEstudo);
+            }
+            atualizarMenuOpcoesAula(currentViewedItemData);
+        }
+    }
+
+    window.conectarMaterialComEstudo = async () => {
+        if (!currentUID || !currentViewedItemData) return;
+        const todos = await listarArquivosBibliotecaAtualizados();
+        const tituloAtualNorm = normalizarTituloBase(currentViewedItemData.nome || currentViewedItemData.titulo || "");
+        const matArq = viewingLibraryId
+            ? todos.find(a => a.id === viewingLibraryId)
+            : todos.find(a => itemEhMaterialAula(a) && normalizarTituloBase(a.nome) === tituloAtualNorm);
+        if (!matArq) return alert("Salve ou abra o material pela Biblioteca/Cronograma primeiro.");
+
+        const estudos = todos.filter(a => !itemEhMaterialAula(a) && a.tipo === 'texto');
+        const escolhido = await abrirSeletorConexaoModal(
+            "🔗 Conectar Aula (PDF/PPTX) a um Estudo",
+            "Escolha o resumo da gravação correspondente na Biblioteca (as imagens do PDF/PPTX ficarão disponíveis nos simulados, sem poluir o texto do estudo).",
+            estudos,
+            matArq.estudoConectadoId || ""
+        );
+        if (!escolhido) return;
+
+        showFeedback("Conectando material ao estudo...", true);
+        try {
+            await vincularEstudoEMaterialNoFirestore(escolhido, matArq);
+            showFeedback(`✅ Conectado ao estudo "${escolhido.nome}"!`, false);
+            loadDataAndInit();
+            carregarBiblioteca();
+        } catch (err) {
+            console.error(err);
+            showFeedback("Erro ao conectar.", false);
+        }
+    };
+
+    window.visualizarMaterialConectado = async () => {
+        if (!currentUID || !currentViewedItemData?.materialConectadoId) {
+            return alert("Nenhum PDF/PPTX conectado a este estudo ainda.");
+        }
+        try {
+            const snap = await getDoc(doc(db, "planners", currentUID, "arquivos", currentViewedItemData.materialConectadoId));
+            if (!snap.exists()) return alert("O material conectado não foi encontrado na Biblioteca.");
+            const mat = { id: snap.id, ...snap.data() };
+
+            const old = document.getElementById('modalMaterialConectadoView');
+            if (old) old.remove();
+
+            const overlay = document.createElement('div');
+            overlay.id = 'modalMaterialConectadoView';
+            overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.65);z-index:100001;display:flex;align-items:center;justify-content:center;padding:16px;';
+
+            const box = document.createElement('div');
+            box.style.cssText = 'background:var(--bg-card,#fff);color:var(--text-main,#1f2937);max-width:880px;width:100%;height:88vh;display:flex;flex-direction:column;border-radius:14px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,0.35);';
+            box.innerHTML = `
+                <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--border-color,#e5e7eb);gap:10px;">
+                    <div style="font-weight:700;font-size:15px;"><i class="fas fa-file-powerpoint" style="color:#7c3aed;margin-right:8px;"></i>Material Conectado: ${String(mat.nome || '').replace(/</g, '&lt;')}</div>
+                    <div style="display:flex;gap:8px;align-items:center;">
+                        ${mat.url ? `<a href="${mat.url.replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="btn-action" style="font-size:12px;padding:5px 10px;text-decoration:none;"><i class="fas fa-external-link-alt"></i> Arquivo Original</a>` : ''}
+                        <button type="button" id="btnFecharMatConectado" class="btn-action" style="padding:5px 10px;"><i class="fas fa-times"></i></button>
+                    </div>
+                </div>
+                <div id="corpoMatConectado" class="ql-editor" style="flex:1;overflow-y:auto;padding:22px 26px;line-height:1.65;"></div>
+            `;
+            overlay.appendChild(box);
+            document.body.appendChild(overlay);
+            box.querySelector('#btnFecharMatConectado').onclick = () => overlay.remove();
+            overlay.onclick = (ev) => { if (ev.target === overlay) overlay.remove(); };
+
+            const corpo = box.querySelector('#corpoMatConectado');
+            if (mat.contentHTML) {
+                corpo.innerHTML = typeof DOMPurify !== "undefined" ? DOMPurify.sanitize(mat.contentHTML) : mat.contentHTML;
+            } else if (mat.url) {
+                corpo.innerHTML = `<p>Este PDF ainda não possui resumo estruturado. <a href="${mat.url.replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer">Abrir PDF original</a></p>`;
+            }
+        } catch (err) {
+            console.error(err);
+            alert("Erro ao abrir o material conectado.");
+        }
+    };
+
+    async function aplicarCorrecoesEmVermelhoNoEstudo(estudoArq, auditoriaObj) {
+        if (!estudoArq || !auditoriaObj || !Array.isArray(auditoriaObj.inconsistencias)) return 0;
+        let htmlAtual = estudoArq.contentHTML || "";
+        if (!htmlAtual) return 0;
+
+        let aplicadas = 0;
+        const naoCasadas = [];
+
+        for (const inc of auditoriaObj.inconsistencias) {
+            const orig = String(inc.trechoOriginalEstudo || "").trim();
+            const corr = String(inc.trechoCorrigidoEstudo || "").trim();
+            if (!corr) continue;
+
+            const corrSafe = corr.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+            const origSafe = orig.replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+            const refSafe = String(inc.referenciaMedica || "Auditoria Clínica").replace(/"/g, "&quot;");
+            const spanVermelho = `<span class="correcao-auditoria-ia" style="color:#dc2626; font-weight:600; background:#fef2f2; padding:1px 5px; border-radius:4px; border-bottom:1px dashed #dc2626;" title="Corrigido pela Auditoria (${refSafe}) | Antes: ${origSafe}">${corrSafe}</span>`;
+
+            if (orig && orig.length >= 4 && htmlAtual.includes(orig)) {
+                htmlAtual = htmlAtual.replace(orig, spanVermelho);
+                aplicadas++;
+            } else {
+                naoCasadas.push({ inc, spanVermelho });
+            }
+        }
+
+        if (naoCasadas.length > 0) {
+            // Remove bloco anterior de notas vermelhas de auditoria para não duplicar
+            htmlAtual = htmlAtual.replace(/<div class="bloco-correcoes-auditoria-ia"[\s\S]*?<\/div>/gi, "");
+            const itensHtml = naoCasadas.map(({ inc, spanVermelho }) =>
+                `<li style="margin-bottom:6px;"><strong style="color:#dc2626;">${String(inc.titulo || "Correção").replace(/</g, "&lt;")}:</strong> ${spanVermelho} <span style="font-size:12px;opacity:0.78;">(${String(inc.referenciaMedica || "Literatura médica").replace(/</g, "&lt;")})</span></li>`
+            ).join("");
+            htmlAtual += `<div class="bloco-correcoes-auditoria-ia" style="margin-top:20px;padding:14px 16px;border-left:4px solid #dc2626;background:#fef2f2;border-radius:8px;"><p style="margin:0 0 8px 0;color:#991b1b;font-weight:700;">⚠️ Correções da Auditoria Clínica</p><ul style="margin:0;padding-left:18px;">${itensHtml}</ul></div>`;
+            aplicadas += naoCasadas.length;
+        }
+
+        // Salva no Firestore (arquivos + tasks do estudo)
+        const updates = [];
+        const estudoNorm = normalizarTituloBase(estudoArq.nome || "");
+        updates.push(updateDoc(doc(db, "planners", currentUID, "arquivos", estudoArq.id), {
+            contentHTML: htmlAtual,
+            auditoriaCorrecoesAplicadas: true
+        }));
+        const snapTasks = await getDocs(collection(db, "planners", currentUID, "tasks"));
+        snapTasks.forEach(d => {
+            const td = d.data();
+            if (td.tipo !== 'quiz' && !itemEhMaterialAula(td) && !td.geradoPorIA && normalizarTituloBase(td.titulo) === estudoNorm) {
+                updates.push(updateDoc(d.ref, {
+                    contentHTML: htmlAtual,
+                    auditoriaCorrecoesAplicadas: true
+                }));
+            }
+        });
+        await Promise.all(updates);
+
+        // Atualiza visualização imediatamente se o estudo estiver aberto
+        if (currentViewedItemData && !itemEhMaterialAula(currentViewedItemData)) {
+            currentViewedItemData.contentHTML = htmlAtual;
+            currentViewedItemData.auditoriaCorrecoesAplicadas = true;
+            const editorEl = document.querySelector('#viewContainer .ql-editor');
+            if (editorEl) {
+                editorEl.innerHTML = typeof DOMPurify !== "undefined" ? DOMPurify.sanitize(htmlAtual) : htmlAtual;
+            }
+        }
+        return aplicadas;
+    }
+
+    function abrirPainelAuditoriaClinica(auditoriaObj, estudoArq, materialArq) {
+        const old = document.getElementById('modalPainelAuditoriaClinica');
+        if (old) old.remove();
+
+        const overlay = document.createElement('div');
+        overlay.id = 'modalPainelAuditoriaClinica';
+        overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.65);z-index:100002;display:flex;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(2px);';
+
+        const temErros = Boolean(auditoriaObj?.temErros && auditoriaObj?.inconsistencias?.length > 0);
+        const statusBadge = {
+            gravacao_errada: { txt: 'Erro na Gravação / Transcrição', bg: '#fee2e2', cor: '#b91c1c' },
+            material_errado: { txt: 'PDF/PPTX Desatualizado ou Errado', bg: '#fef3c7', cor: '#92400e' },
+            ambos_errados: { txt: 'AMBOS ERRADOS (vs. Literatura)', bg: '#7f1d1d', cor: '#ffffff' },
+            divergencia: { txt: 'Divergência Clínica', bg: '#e0e7ff', cor: '#3730a3' }
+        };
+
+        const cardsHtml = (auditoriaObj?.inconsistencias || []).map((inc) => {
+            const st = statusBadge[inc.status] || statusBadge.divergencia;
+            const esc = (s) => String(s || '—').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            return `<div style="border:1px solid var(--border-color,#e5e7eb);border-left:4px solid ${st.cor === '#ffffff' ? '#991b1b' : st.cor};border-radius:10px;padding:13px 15px;margin-bottom:11px;background:var(--bg-hover,#fafafa);">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+                    <strong style="font-size:14px;">${esc(inc.titulo)}</strong>
+                    <span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:${st.bg};color:${st.cor};">${st.txt}</span>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr;gap:6px;font-size:12.5px;line-height:1.45;">
+                    <div><strong>🎙️ Na Gravação:</strong> ${esc(inc.naGravacao)}</div>
+                    <div><strong>📄 No PDF/PPTX:</strong> ${esc(inc.noMaterial)}</div>
+                    <div style="color:#0f766e;"><strong>📚 Literatura / Conduta Correta:</strong> ${esc(inc.naLiteratura)}</div>
+                    <div style="font-size:11.5px;opacity:0.78;"><strong>Referência:</strong> ${esc(inc.referenciaMedica)}</div>
+                </div>
+            </div>`;
+        }).join('');
+
+        const box = document.createElement('div');
+        box.style.cssText = 'background:var(--bg-card,#fff);color:var(--text-main,#1f2937);max-width:740px;width:100%;max-height:88vh;display:flex;flex-direction:column;border-radius:14px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,0.35);';
+        box.innerHTML = `
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:15px 20px;border-bottom:1px solid var(--border-color,#e5e7eb);">
+                <div>
+                    <div style="font-size:16px;font-weight:700;">🩺 Painel de Auditoria Clínica</div>
+                    <div style="font-size:12px;opacity:0.75;">Estudo: ${String(estudoArq?.nome || '').replace(/</g, '&lt;')} ↔ Material: ${String(materialArq?.nome || auditoriaObj?.materialNome || '').replace(/</g, '&lt;')}</div>
+                </div>
+                <button type="button" id="btnFecharAuditoriaModal" class="btn-action" style="padding:6px 10px;"><i class="fas fa-times"></i></button>
+            </div>
+            <div style="padding:16px 20px;overflow-y:auto;flex:1;">
+                <div style="padding:12px 14px;border-radius:10px;margin-bottom:14px;background:${temErros ? '#fef2f2' : '#ecfdf5'};border:1px solid ${temErros ? '#fecaca' : '#a7f3d0'};color:${temErros ? '#991b1b' : '#065f46'};font-size:13px;line-height:1.5;">
+                    <strong>${temErros ? `⚠️ ${auditoriaObj.inconsistencias.length} inconsistência(s) detectada(s)` : '✅ Nenhuma inconsistência clínica encontrada'}</strong><br>
+                    ${String(auditoriaObj?.resumoGeral || '').replace(/</g, '&lt;')}
+                </div>
+                ${cardsHtml}
+            </div>
+            <div style="display:flex;align-items:center;justify-content:flex-end;gap:10px;padding:12px 20px;border-top:1px solid var(--border-color,#e5e7eb);">
+                ${temErros && estudoArq ? `<button type="button" id="btnAplicarCorrecoesVermelho" style="padding:8px 15px;border-radius:8px;border:none;background:#dc2626;color:#fff;font-weight:600;font-size:13px;cursor:pointer;"><i class="fas fa-highlighter"></i> Pintar Correções em Vermelho no Resumo</button>` : ''}
+                <button type="button" id="btnOkAuditoriaModal" style="padding:8px 14px;border-radius:8px;border:1px solid var(--border-color,#d1d5db);background:transparent;color:inherit;font-size:13px;cursor:pointer;">Fechar</button>
+            </div>
+        `;
+        overlay.appendChild(box);
+        document.body.appendChild(overlay);
+
+        box.querySelector('#btnFecharAuditoriaModal').onclick = () => overlay.remove();
+        box.querySelector('#btnOkAuditoriaModal').onclick = () => overlay.remove();
+        overlay.onclick = (ev) => { if (ev.target === overlay) overlay.remove(); };
+
+        const btnVermelho = box.querySelector('#btnAplicarCorrecoesVermelho');
+        if (btnVermelho) {
+            btnVermelho.onclick = async () => {
+                btnVermelho.disabled = true;
+                btnVermelho.textContent = "Aplicando correções...";
+                try {
+                    const qtd = await aplicarCorrecoesEmVermelhoNoEstudo(estudoArq, auditoriaObj);
+                    showFeedback(`✅ ${qtd} correção(ões) destacada(s) em vermelho no resumo!`, false);
+                    overlay.remove();
+                    loadDataAndInit();
+                    carregarBiblioteca();
+                } catch (err) {
+                    console.error(err);
+                    alert("Erro ao aplicar correções no resumo.");
+                    btnVermelho.disabled = false;
+                }
+            };
+        }
+    }
+
+    window.iniciarAuditoriaAula = async () => {
+        if (!isPremium) { mostrarModalUpgrade(); return; }
+        if (!currentUID || !currentViewedItemData) return;
+
+        const todos = await listarArquivosBibliotecaAtualizados();
+        const ehMaterial = itemEhMaterialAula(currentViewedItemData);
+        const tituloNorm = normalizarTituloBase(currentViewedItemData.nome || currentViewedItemData.titulo || "");
+
+        let estudoArq = null;
+        let materialArq = null;
+
+        if (ehMaterial) {
+            materialArq = viewingLibraryId
+                ? todos.find(a => a.id === viewingLibraryId)
+                : todos.find(a => itemEhMaterialAula(a) && normalizarTituloBase(a.nome) === tituloNorm);
+            if (!materialArq) return alert("Material da aula não localizado na Biblioteca.");
+
+            const estudos = todos.filter(a => !itemEhMaterialAula(a) && a.tipo === 'texto');
+            estudoArq = await abrirSeletorConexaoModal(
+                "🩺 Auditar Aula — Qual estudo você quer conectar?",
+                "Escolha o resumo da aula gravada para comparar doses, condutas e critérios com este PDF/PPTX e a literatura médica.",
+                estudos,
+                materialArq.estudoConectadoId || ""
+            );
+        } else {
+            estudoArq = viewingLibraryId
+                ? todos.find(a => a.id === viewingLibraryId)
+                : todos.find(a => !itemEhMaterialAula(a) && normalizarTituloBase(a.nome) === tituloNorm);
+            if (!estudoArq) return alert("Estudo não localizado na Biblioteca.");
+
+            const materiais = todos.filter(a => itemEhMaterialAula(a));
+            materialArq = await abrirSeletorConexaoModal(
+                "🩺 Auditar Aula — Qual PDF/PPTX você quer conectar?",
+                "Escolha o PDF ou PowerPoint oficial da aula para auditar doses de medicações e condutas do seu resumo.",
+                materiais,
+                estudoArq.materialConectadoId || ""
+            );
+        }
+
+        if (!estudoArq || !materialArq) return;
+
+        showFeedback("🩺 Conectando materiais e executando Auditoria Clínica...", true);
+        try {
+            await vincularEstudoEMaterialNoFirestore(estudoArq, materialArq);
+
+            const extrairTxt = (h) => {
+                const d = document.createElement("div");
+                d.innerHTML = h || "";
+                return (d.innerText || d.textContent || "").trim();
+            };
+
+            const textoEstudo = extrairTxt(estudoArq.contentHTML || currentViewedItemData.contentHTML || "");
+            const textoMaterial = extrairTxt(materialArq.contentHTML || "");
+
+            if (textoMaterial.length < 40) {
+                showFeedback("Material sem resumo textual.", false);
+                return alert("Este PDF antigo ainda não foi processado pelo novo 'Upload da Aula'. Reenvie o PDF/PPTX pelo botão 'Upload da Aula' para extrair o conteúdo e auditar.");
+            }
+
+            const resultado = await callWorker({
+                action: "auditar_aula_comparativa",
+                tituloAula: estudoArq.nome || materialArq.nome || "Aula",
+                textoEstudo,
+                textoMaterial
+            }, "auditar_aula_comparativa");
+
+            const auditoriaSalva = {
+                temErros: Boolean(resultado?.temErros),
+                resumoGeral: resultado?.resumoGeral || "",
+                inconsistencias: Array.isArray(resultado?.inconsistencias) ? resultado.inconsistencias : [],
+                materialId: materialArq.id,
+                materialNome: materialArq.nome || "",
+                auditadoEm: Date.now()
+            };
+
+            // Salva resultado da auditoria no estudo (Biblioteca + cards do Cronograma)
+            const updates = [
+                updateDoc(doc(db, "planners", currentUID, "arquivos", estudoArq.id), { auditoriaResultado: auditoriaSalva })
+            ];
+            const estNorm = normalizarTituloBase(estudoArq.nome || "");
+            const snapTasks = await getDocs(collection(db, "planners", currentUID, "tasks"));
+            snapTasks.forEach(d => {
+                const td = d.data();
+                if (td.tipo !== 'quiz' && !itemEhMaterialAula(td) && normalizarTituloBase(td.titulo) === estNorm) {
+                    updates.push(updateDoc(d.ref, { auditoriaResultado: auditoriaSalva }));
+                }
+            });
+            await Promise.all(updates);
+
+            estudoArq.auditoriaResultado = auditoriaSalva;
+            if (currentViewedItemData && !itemEhMaterialAula(currentViewedItemData)) {
+                currentViewedItemData.auditoriaResultado = auditoriaSalva;
+                atualizarMenuOpcoesAula(currentViewedItemData);
+            }
+
+            showFeedback(auditoriaSalva.temErros ? `⚠️ Auditoria encontrou ${auditoriaSalva.inconsistencias.length} inconsistência(s)!` : "✅ Auditoria concluída sem erros!", false);
+            abrirPainelAuditoriaClinica(auditoriaSalva, estudoArq, materialArq);
+        } catch (err) {
+            console.error("Erro na auditoria:", err);
+            showFeedback("Erro na auditoria clínica.", false);
+            alert("Não foi possível concluir a auditoria: " + (err?.message || "Erro desconhecido."));
+        }
+    };
+
+    window.abrirOuAplicarCorrecoesAuditoria = async () => {
+        if (!currentUID || !currentViewedItemData?.auditoriaResultado) return;
+        const todos = await listarArquivosBibliotecaAtualizados();
+        const tituloNorm = normalizarTituloBase(currentViewedItemData.nome || currentViewedItemData.titulo || "");
+        const estudoArq = viewingLibraryId
+            ? todos.find(a => a.id === viewingLibraryId)
+            : todos.find(a => !itemEhMaterialAula(a) && normalizarTituloBase(a.nome) === tituloNorm);
+        const matArq = currentViewedItemData.materialConectadoId
+            ? todos.find(a => a.id === currentViewedItemData.materialConectadoId)
+            : null;
+        abrirPainelAuditoriaClinica(currentViewedItemData.auditoriaResultado, estudoArq, matArq);
     };
 
     // --- FUNÇÃO UNIFICADA DO BOTÃO EDITAR (Cronograma + Biblioteca, Texto + PDF) ---
