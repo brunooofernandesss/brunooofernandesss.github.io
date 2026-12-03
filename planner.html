@@ -1075,6 +1075,9 @@
                             <button class="view-option-item" id="btnVisualizarMaterialConectado" style="display:none;" onclick="window.fecharViewOptionsMenu(); window.visualizarMaterialConectado()" title="Abrir o resumo slide a slide/página a página do PDF/PPTX conectado">
                                 <i class="fas fa-file-powerpoint" style="color:#7c3aed;"></i> Visualizar Material Conectado
                             </button>
+                            <button class="view-option-item" id="btnFundirMateriais" style="display:none; color:#15803d;" onclick="window.fecharViewOptionsMenu(); window.fundirMateriaisNoEstudo()" title="Adicionar informações faltantes e imagens do PDF/PPTX bloco a bloco em verde (sem alterar nem remover nada)">
+                                <i class="fas fa-code-branch" style="color:#16a34a;"></i> Fundir Materiais
+                            </button>
                             <button class="view-option-item" id="btnAlertaCorrecoesAuditoria" style="display:none; color:#dc2626; font-weight:600;" onclick="window.fecharViewOptionsMenu(); window.abrirOuAplicarCorrecoesAuditoria()" title="Ver erros da auditoria e destacar correções em vermelho no resumo">
                                 <i class="fas fa-exclamation-triangle" style="color:#dc2626;"></i> <span id="lblAlertaCorrecoesAuditoria">Correções da Auditoria</span>
                             </button>
@@ -6771,11 +6774,13 @@
         const ehMaterial = itemEhMaterialAula(itemData);
         const btnConectar = document.getElementById('btnConectarMaterialEstudo');
         const btnVerMat = document.getElementById('btnVisualizarMaterialConectado');
+        const btnFundir = document.getElementById('btnFundirMateriais');
         const btnAlerta = document.getElementById('btnAlertaCorrecoesAuditoria');
         const lblAlerta = document.getElementById('lblAlertaCorrecoesAuditoria');
 
         if (btnConectar) btnConectar.style.display = ehMaterial ? 'flex' : 'none';
         if (btnVerMat) btnVerMat.style.display = (!ehMaterial && itemData?.materialConectadoId) ? 'flex' : 'none';
+        if (btnFundir) btnFundir.style.display = !ehMaterial ? 'flex' : 'none';
 
         const aud = itemData?.auditoriaResultado;
         const temErros = Boolean(aud && aud.temErros && Array.isArray(aud.inconsistencias) && aud.inconsistencias.length > 0);
@@ -7301,6 +7306,279 @@
             ? todos.find(a => a.id === currentViewedItemData.materialConectadoId)
             : null;
         abrirPainelAuditoriaClinica(currentViewedItemData.auditoriaResultado, estudoArq, matArq);
+    };
+
+    function criarBlocoTextoVerdeFusao(textoComplementar, tituloCaixa = "➕ Complemento do PDF/PPTX") {
+        const div = document.createElement('div');
+        div.className = 'fusao-material-ia';
+        div.style.cssText = 'margin:14px 0; padding:12px 15px; border-left:4px solid #16a34a; background:#f0fdf4; color:#14532d; border-radius:8px; line-height:1.6;';
+        const safeTit = String(tituloCaixa).replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const paragrafos = String(textoComplementar || '')
+            .split(/\n+/)
+            .map(p => p.trim())
+            .filter(Boolean)
+            .map(p => `<p style="margin:6px 0 0 0; color:#14532d;">${p.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p>`)
+            .join('');
+        div.innerHTML = `<div style="font-size:12px; font-weight:700; color:#15803d; text-transform:uppercase; letter-spacing:0.3px;">${safeTit}</div>${paragrafos}`;
+        return div;
+    }
+
+    function criarElementosImagemVerdeFusao(imgObj) {
+        const urlSafe = String(imgObj.url || '').trim();
+        const descSafe = String(imgObj.descricao || 'Figura clínica extraída do material da aula').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const badgeSuposta = imgObj.suposta
+            ? ' <span style="display:inline-block; font-size:11px; color:#b45309; background:#fef3c7; padding:1px 6px; border-radius:4px; font-style:normal; margin-left:4px;">Suposição IA</span>'
+            : '';
+
+        const pImg = document.createElement('p');
+        pImg.className = 'bloco-imagens-ia fusao-imagem-ia';
+        pImg.style.cssText = 'text-align:center; margin:16px 0 6px 0;';
+        const imgTag = document.createElement('img');
+        imgTag.referrerPolicy = 'no-referrer';
+        imgTag.src = urlSafe;
+        imgTag.alt = imgObj.descricao || 'Figura clínica extraída do material da aula';
+        imgTag.style.cssText = 'max-width:100%; border-radius:8px; border:2px solid #bbf7d0;';
+        pImg.appendChild(imgTag);
+
+        const pLeg = document.createElement('p');
+        pLeg.className = 'bloco-imagens-ia fusao-imagem-ia';
+        pLeg.style.cssText = 'text-align:center; font-size:12.5px; color:#166534; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:6px; padding:5px 10px; margin:0 auto 16px auto; max-width:92%; font-style:italic;';
+        pLeg.innerHTML = `<span style="display:inline-block; font-size:10.5px; font-weight:700; color:#15803d; background:#dcfce7; padding:1px 6px; border-radius:4px; font-style:normal; margin-right:6px;">Do Slide/PDF (Pág. ${imgObj.pagina || '?'})</span><strong>${descSafe}</strong>${badgeSuposta}`;
+
+        return [pImg, pLeg];
+    }
+
+    window.fundirMateriaisNoEstudo = async () => {
+        if (!isPremium) { mostrarModalUpgrade(); return; }
+        if (!currentUID || !currentViewedItemData || itemEhMaterialAula(currentViewedItemData)) {
+            return alert("Abra um resumo de estudo para usar a função Fundir Materiais.");
+        }
+
+        const editorEl = document.querySelector('#viewContainer .ql-editor');
+        if (!editorEl) {
+            return alert("Não foi possível acessar o conteúdo do estudo aberto.");
+        }
+
+        const todos = await listarArquivosBibliotecaAtualizados();
+        const tituloNorm = normalizarTituloBase(currentViewedItemData.nome || currentViewedItemData.titulo || "");
+        const estudoArq = viewingLibraryId
+            ? todos.find(a => a.id === viewingLibraryId)
+            : todos.find(a => !itemEhMaterialAula(a) && normalizarTituloBase(a.nome) === tituloNorm);
+        if (!estudoArq) return alert("Estudo não encontrado na Biblioteca.");
+
+        let materialArq = null;
+        if (currentViewedItemData.materialConectadoId) {
+            materialArq = todos.find(a => a.id === currentViewedItemData.materialConectadoId) || null;
+        }
+        if (!materialArq) {
+            const materiais = todos.filter(a => itemEhMaterialAula(a));
+            materialArq = await abrirSeletorConexaoModal(
+                "🌿 Fundir Materiais — Qual PDF/PPTX você quer fundir?",
+                "Escolha o PDF ou PowerPoint da aula. Informações faltantes e imagens do slide serão adicionadas bloco a bloco em verde, sem alterar nem remover nada do seu resumo.",
+                materiais,
+                estudoArq.materialConectadoId || ""
+            );
+            if (!materialArq) return;
+        }
+
+        const extrairTxt = (h) => {
+            const d = document.createElement("div");
+            d.innerHTML = h || "";
+            return (d.innerText || d.textContent || "").trim();
+        };
+
+        const textoMaterial = extrairTxt(materialArq.contentHTML || "");
+        const imagensMaterial = Array.isArray(materialArq.imagensExtraidas) ? materialArq.imagensExtraidas : [];
+        if (textoMaterial.length < 30 && imagensMaterial.length === 0) {
+            return alert("Este PDF antigo não tem resumo estruturado nem imagens extraídas. Reenvie-o pelo botão 'Upload da Aula' primeiro.");
+        }
+
+        showFeedback("🌿 Analisando bloco a bloco e fundindo informações faltantes do PDF/PPTX...", true);
+
+        try {
+            await vincularEstudoEMaterialNoFirestore(estudoArq, materialArq);
+
+            // Remove apenas fusões anteriores para evitar duplicatas — NUNCA altera nem remove o texto original do estudo
+            editorEl.querySelectorAll('.fusao-material-ia, .fusao-imagem-ia').forEach(el => el.remove());
+
+            // Mapeia os blocos do estudo usando a mesma estrutura de blocos do resumo
+            const todosElementos = [];
+            Array.from(editorEl.children).forEach(el => {
+                if (el.tagName === 'UL' || el.tagName === 'OL') {
+                    Array.from(el.children).forEach(li => todosElementos.push(li));
+                } else {
+                    todosElementos.push(el);
+                }
+            });
+
+            const regexBloco20 = /^[^a-zA-Z0-9]*bloco\s*\d*\s*[:\-—]?\s*\d+\s*a\s*\d+\s*min/i;
+            const regexTitulo1Hora = /resumo\s+da\s+aula\s*:/i;
+            let indicesInicios = [];
+
+            todosElementos.forEach((el, idx) => {
+                const txt = (el.innerText || el.textContent || '').trim();
+                if (regexBloco20.test(txt) && !regexTitulo1Hora.test(txt) && txt.length < 140) indicesInicios.push(idx);
+            });
+            if (indicesInicios.length === 0) {
+                const regexMin = /\b\d+\s*a\s*\d+\s*minutos/i;
+                todosElementos.forEach((el, idx) => {
+                    const txt = (el.innerText || el.textContent || '').trim();
+                    if (regexMin.test(txt) && !regexTitulo1Hora.test(txt) && txt.length < 140) indicesInicios.push(idx);
+                });
+            }
+            if (indicesInicios.length === 0) {
+                todosElementos.forEach((el, idx) => {
+                    if (/^H[23]$/i.test(el.tagName)) indicesInicios.push(idx);
+                });
+            }
+            if (indicesInicios.length === 0 && todosElementos.length > 0) {
+                for (let i = 0; i < todosElementos.length; i += 5) indicesInicios.push(i);
+            }
+
+            const blocosMapeados = [];
+            for (let b = 0; b < indicesInicios.length; b++) {
+                const ini = indicesInicios[b];
+                const fimBruto = (b + 1 < indicesInicios.length) ? indicesInicios[b + 1] - 1 : todosElementos.length - 1;
+                let textoAcum = "";
+                let ultimoEl = todosElementos[ini];
+                for (let k = ini; k <= fimBruto; k++) {
+                    const el = todosElementos[k];
+                    if (!el || el.classList.contains('bloco-imagens-ia')) continue;
+                    const txtEl = (el.innerText || el.textContent || '').trim();
+                    if (k > ini && regexTitulo1Hora.test(txtEl) && txtEl.length < 120) continue;
+                    textoAcum += txtEl + "\n";
+                    ultimoEl = el;
+                }
+                if (textoAcum.trim().length > 20) {
+                    blocosMapeados.push({
+                        id: b,
+                        texto: textoAcum.trim().slice(0, 2000),
+                        anchorEl: ultimoEl
+                    });
+                }
+            }
+
+            const imgsIndexadas = imagensMaterial.map((im, idx) => ({
+                id: idx,
+                url: im.url,
+                pagina: im.pagina,
+                descricao: im.descricao || "Figura clínica extraída do material da aula",
+                suposta: Boolean(im.suposta)
+            }));
+
+            const resFusao = await callWorker({
+                action: "fundir_materiais_estudo",
+                tituloAula: estudoArq.nome || materialArq.nome || "Aula",
+                blocosEstudo: blocosMapeados.map(b => ({ id: b.id, texto: b.texto })),
+                textoMaterial,
+                imagensMaterial: imgsIndexadas.map(im => ({
+                    id: im.id,
+                    pagina: im.pagina,
+                    descricao: im.descricao,
+                    suposta: im.suposta
+                }))
+            }, "fundir_materiais_estudo");
+
+            const urlsJaNoEstudo = new Set(
+                Array.from(editorEl.querySelectorAll('img')).map(im => (im.getAttribute('src') || '').trim())
+            );
+            const imgIdsInseridos = new Set();
+            let totalBlocosFundidos = 0;
+            let totalImgsFundidas = 0;
+
+            // 1. Insere complementos e imagens nos blocos correspondentes (em verde)
+            const blocosRetorno = Array.isArray(resFusao?.blocos) ? resFusao.blocos : [];
+            for (const bRet of blocosRetorno) {
+                const alvo = blocosMapeados.find(b => b.id === Number(bRet?.id));
+                if (!alvo || !alvo.anchorEl) continue;
+
+                let refEl = alvo.anchorEl;
+                const txtComp = String(bRet.textoComplementar || "").trim();
+                if (txtComp) {
+                    const boxVerde = criarBlocoTextoVerdeFusao(txtComp, `➕ Complemento do PDF/PPTX (${materialArq.nome || 'Slide'})`);
+                    refEl.insertAdjacentElement('afterend', boxVerde);
+                    refEl = boxVerde;
+                    totalBlocosFundidos++;
+                }
+
+                const imgsIds = Array.isArray(bRet.imagensIds) ? bRet.imagensIds : [];
+                for (const idImg of imgsIds) {
+                    const imObj = imgsIndexadas[Number(idImg)];
+                    if (!imObj || !imObj.url || imgIdsInseridos.has(imObj.id) || urlsJaNoEstudo.has(imObj.url)) continue;
+                    const [pImg, pLeg] = criarElementosImagemVerdeFusao(imObj);
+                    refEl.insertAdjacentElement('afterend', pImg);
+                    pImg.insertAdjacentElement('afterend', pLeg);
+                    refEl = pLeg;
+                    imgIdsInseridos.add(imObj.id);
+                    urlsJaNoEstudo.add(imObj.url);
+                    totalImgsFundidas++;
+                }
+            }
+
+            // 2. Tudo que não teve bloco correspondente (texto + imagens restantes) vai para o FINAL do estudo em verde
+            const compFinalTxt = String(resFusao?.complementoFinal?.textoComplementar || "").trim();
+            const compFinalIds = Array.isArray(resFusao?.complementoFinal?.imagensIds) ? resFusao.complementoFinal.imagensIds : [];
+            const imgsFinais = [];
+
+            for (const idImg of compFinalIds) {
+                const imObj = imgsIndexadas[Number(idImg)];
+                if (imObj && imObj.url && !imgIdsInseridos.has(imObj.id) && !urlsJaNoEstudo.has(imObj.url)) {
+                    imgsFinais.push(imObj);
+                    imgIdsInseridos.add(imObj.id);
+                    urlsJaNoEstudo.add(imObj.url);
+                }
+            }
+            // Garante que nenhuma imagem extraída do PDF/PPTX fique de fora
+            for (const imObj of imgsIndexadas) {
+                if (imObj.url && !imgIdsInseridos.has(imObj.id) && !urlsJaNoEstudo.has(imObj.url)) {
+                    imgsFinais.push(imObj);
+                    imgIdsInseridos.add(imObj.id);
+                    urlsJaNoEstudo.add(imObj.url);
+                }
+            }
+
+            if (compFinalTxt) {
+                const boxFinal = criarBlocoTextoVerdeFusao(compFinalTxt, `➕ Complementos Finais do PDF/PPTX (${materialArq.nome || 'Material'})`);
+                editorEl.appendChild(boxFinal);
+                totalBlocosFundidos++;
+            }
+            for (const imObj of imgsFinais) {
+                const [pImg, pLeg] = criarElementosImagemVerdeFusao(imObj);
+                editorEl.appendChild(pImg);
+                editorEl.appendChild(pLeg);
+                totalImgsFundidas++;
+            }
+
+            if (totalBlocosFundidos === 0 && totalImgsFundidas === 0) {
+                showFeedback("✅ Seu estudo já contém todas as informações e imagens deste PDF/PPTX!", false);
+                return;
+            }
+
+            // 3. Persiste o HTML fundido na Biblioteca e nos cards do Cronograma (sem alterar revisões geradas por IA nem quizzes)
+            const novoHtmlFundido = editorEl.innerHTML;
+            const updates = [
+                updateDoc(doc(db, "planners", currentUID, "arquivos", estudoArq.id), { contentHTML: novoHtmlFundido })
+            ];
+            const estNorm = normalizarTituloBase(estudoArq.nome || "");
+            const snapTasks = await getDocs(collection(db, "planners", currentUID, "tasks"));
+            snapTasks.forEach(d => {
+                const td = d.data();
+                if (td.tipo !== 'quiz' && !itemEhMaterialAula(td) && !td.geradoPorIA && normalizarTituloBase(td.titulo) === estNorm) {
+                    updates.push(updateDoc(d.ref, { contentHTML: novoHtmlFundido }));
+                }
+            });
+            await Promise.all(updates);
+
+            currentViewedItemData.contentHTML = novoHtmlFundido;
+            invalidarIndiceBuscaGlobal();
+            showFeedback(`✅ Fusão concluída em verde: ${totalBlocosFundidos} complemento(s) e ${totalImgsFundidas} imagem(ns) do slide!`, false);
+            loadDataAndInit();
+            carregarBiblioteca();
+        } catch (err) {
+            console.error("Erro ao fundir materiais:", err);
+            showFeedback("Erro ao fundir materiais.", false);
+            alert("Não foi possível fundir os materiais: " + (err?.message || "Erro desconhecido."));
+        }
     };
 
     // --- FUNÇÃO UNIFICADA DO BOTÃO EDITAR (Cronograma + Biblioteca, Texto + PDF) ---
