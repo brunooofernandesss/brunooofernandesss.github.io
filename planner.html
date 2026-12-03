@@ -1285,9 +1285,24 @@
         <div class="modal-content" style="max-width: 95%; height: 90vh; display:flex; flex-direction:column; box-shadow: 0 0 50px rgba(0,0,0,0.5);">
             <div class="editor-header">
                 <h3 style="margin:0; color:#e67e22;"><i class="fas fa-check-double"></i> Corretor de Resumos (Feynman)</h3>
-                <button class="btn-action" onclick="window.fecharModalCorretor ? window.fecharModalCorretor() : (document.getElementById('modalCorretor').style.display='none')" style="background:#f0f0f0; border:1px solid #ddd; font-weight:bold; color:#333;">
-                    <i class="fas fa-times"></i> FECHAR
-                </button>
+                <div style="display:flex; align-items:center; gap:8px;">
+                    <div class="view-options-wrapper" id="feynmanOptionsWrapper" style="position:relative;">
+                        <button type="button" class="btn-action" id="btnFeynmanMenuOpcoes" onclick="window.toggleFeynmanOptionsMenu(event)" title="Opções de exibição (Tópicos-Guia)" style="padding:8px 11px;">
+                            <i class="fas fa-ellipsis-v"></i>
+                        </button>
+                        <div class="view-options-dropdown" id="feynmanOptionsDropdown">
+                            <button type="button" class="view-option-item" id="btnFeynmanModoTopicos" onclick="window.fecharFeynmanOptionsMenu(); window.ativarModoTopicosFeynman()">
+                                <i class="fas fa-list-ul" style="color:#e67e22;"></i> Exibir Só Tópicos (Guia de Aula)
+                            </button>
+                            <button type="button" class="view-option-item" id="btnFeynmanRestaurarTexto" style="display:none;" onclick="window.fecharFeynmanOptionsMenu(); window.restaurarTextoOriginalFeynman()">
+                                <i class="fas fa-file-alt" style="color:#2383e2;"></i> Mostrar Texto Original Completo
+                            </button>
+                        </div>
+                    </div>
+                    <button class="btn-action" onclick="window.fecharModalCorretor ? window.fecharModalCorretor() : (document.getElementById('modalCorretor').style.display='none')" style="background:#f0f0f0; border:1px solid #ddd; font-weight:bold; color:#333;">
+                        <i class="fas fa-times"></i> FECHAR
+                    </button>
+                </div>
             </div>
 
             <div class="feynman-audio-studio">
@@ -1313,7 +1328,10 @@
             
             <div class="editor-body" style="padding: 20px; flex:1; display:flex; gap:20px; overflow:hidden; flex-direction: row;">
                 <div style="flex:1; display:flex; flex-direction:column;">
-                    <label style="font-size:12px; font-weight:700; color:#666; margin-bottom:8px;">TEXTO REFERÊNCIA (AULA)</label>
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
+                        <label id="lblFeynmanReferencia" style="font-size:12px; font-weight:700; color:#666; margin:0;">TEXTO REFERÊNCIA (AULA)</label>
+                        <span id="feynmanModoTopicosBadge" style="display:none; font-size:11px; font-weight:600; color:#b45309; background:#fef3c7; padding:2px 8px; border-radius:999px;">📋 Só tópicos no display (nota usa texto original)</span>
+                    </div>
                     <textarea id="textoReferencia" placeholder="Cole aqui o resumo correto da aula..." style="flex:1; padding:15px; border:1px solid #ddd; border-radius:8px; resize:none; font-size:13px; line-height:1.5; font-family: 'Inter', sans-serif;"></textarea>
                 </div>
 
@@ -11014,24 +11032,119 @@
     // 📝 CORRETOR DE RESUMOS (FEYNMAN)
     // ============================================================
 
+    let feynmanTextoOriginalCompleto = "";
+    let feynmanEmModoTopicos = false;
+    let feynmanTopicosCache = "";
+
+    window.toggleFeynmanOptionsMenu = (ev) => {
+        if (ev) ev.stopPropagation();
+        const dd = document.getElementById('feynmanOptionsDropdown');
+        if (dd) dd.classList.toggle('open');
+    };
+
+    window.fecharFeynmanOptionsMenu = () => {
+        const dd = document.getElementById('feynmanOptionsDropdown');
+        if (dd) dd.classList.remove('open');
+    };
+
+    document.addEventListener('click', (ev) => {
+        const wrapper = document.getElementById('feynmanOptionsWrapper');
+        if (wrapper && !wrapper.contains(ev.target)) {
+            window.fecharFeynmanOptionsMenu();
+        }
+    });
+
+    function obterTextoReferenciaOriginalFeynman() {
+        if (feynmanEmModoTopicos && feynmanTextoOriginalCompleto.trim()) {
+            return feynmanTextoOriginalCompleto.trim();
+        }
+        const campoVal = (document.getElementById('textoReferencia')?.value || "").trim();
+        if (campoVal) feynmanTextoOriginalCompleto = campoVal;
+        return feynmanTextoOriginalCompleto.trim();
+    }
+
+    function atualizarUIFeynmanModoTopicos(ativo) {
+        feynmanEmModoTopicos = Boolean(ativo);
+        const badge = document.getElementById('feynmanModoTopicosBadge');
+        const lbl = document.getElementById('lblFeynmanReferencia');
+        const btnTop = document.getElementById('btnFeynmanModoTopicos');
+        const btnRest = document.getElementById('btnFeynmanRestaurarTexto');
+        const ta = document.getElementById('textoReferencia');
+        if (badge) badge.style.display = ativo ? 'inline-block' : 'none';
+        if (lbl) lbl.textContent = ativo ? 'TÓPICOS-GUIA PARA SUA AULA (SEM DESCRIÇÃO)' : 'TEXTO REFERÊNCIA (AULA)';
+        if (btnTop) btnTop.style.display = ativo ? 'none' : 'flex';
+        if (btnRest) btnRest.style.display = ativo ? 'flex' : 'none';
+        if (ta) ta.readOnly = ativo;
+    }
+
+    window.ativarModoTopicosFeynman = async () => {
+        if (!isPremium) { mostrarModalUpgrade(); return; }
+        const textoOrig = obterTextoReferenciaOriginalFeynman();
+        if (!textoOrig || textoOrig.length < 30) {
+            return alert("Cole ou abra um texto de referência antes de gerar os tópicos-guia.");
+        }
+
+        if (feynmanTopicosCache && feynmanTopicosCache.trim()) {
+            document.getElementById('textoReferencia').value = feynmanTopicosCache;
+            atualizarUIFeynmanModoTopicos(true);
+            return;
+        }
+
+        const ta = document.getElementById('textoReferencia');
+        const valorAnterior = ta.value;
+        ta.value = "⏳ Extraindo tópicos principais parágrafo por parágrafo...";
+        ta.disabled = true;
+
+        try {
+            const res = await callWorker({
+                action: "extrair_topicos_feynman",
+                textoOriginal: textoOrig
+            }, "extrair_topicos_feynman");
+
+            const topicos = (res?.topicos || "").trim();
+            if (!topicos) throw new Error("Não foi possível extrair os tópicos.");
+            feynmanTopicosCache = topicos;
+            ta.value = topicos;
+            atualizarUIFeynmanModoTopicos(true);
+            showFeedback("📋 Tópicos-guia exibidos! A correção continuará usando o texto original completo.", false);
+        } catch (err) {
+            console.error(err);
+            ta.value = valorAnterior;
+            alert("Erro ao gerar tópicos-guia: " + (err?.message || "Tente novamente."));
+        } finally {
+            ta.disabled = false;
+        }
+    };
+
+    window.restaurarTextoOriginalFeynman = () => {
+        const ta = document.getElementById('textoReferencia');
+        if (ta && feynmanTextoOriginalCompleto) {
+            ta.value = feynmanTextoOriginalCompleto;
+        }
+        atualizarUIFeynmanModoTopicos(false);
+    };
+
     window.abrirCorretor = () => {
         if (!isPremium) { mostrarModalUpgrade(); return; }
         const modal = document.getElementById('modalCorretor');
         modal.style.display = 'flex';
         
-        // Tenta pegar o texto que já está aberto no visualizador para facilitar
-        // Se for PDF, não pega. Se for texto, pega o conteúdo limpo.
+        // Tenta pegar o texto que já está aberto no visualizador (estudo ou resumo de PDF/PPTX)
         const viewContainer = document.getElementById('viewContainer');
+        const qlEditor = viewContainer ? viewContainer.querySelector('.ql-editor') : null;
         const viewTypeIcon = document.getElementById('viewTypeIcon').innerHTML;
         
-        // Se for ícone de texto (azul), tenta pré-preencher a referência
-        if (viewTypeIcon.includes('fa-file-alt')) {
-            const textoAtual = viewContainer.innerText || "";
-            document.getElementById('textoReferencia').value = textoAtual.trim();
-        } else {
-            // Se for PDF ou estiver vazio
-            document.getElementById('textoReferencia').value = '';
+        let textoInicial = '';
+        if (qlEditor) {
+            textoInicial = (qlEditor.innerText || qlEditor.textContent || "").trim();
+        } else if (viewTypeIcon.includes('fa-file-alt')) {
+            textoInicial = (viewContainer.innerText || "").trim();
         }
+
+        feynmanTextoOriginalCompleto = textoInicial;
+        feynmanTopicosCache = "";
+        atualizarUIFeynmanModoTopicos(false);
+        document.getElementById('textoReferencia').value = textoInicial;
 
         document.getElementById('textoAluno').value = '';
         document.getElementById('areaFeedbackCorretor').style.display = 'none';
@@ -11042,7 +11155,7 @@
     };
 
     window.corrigirAgora = async () => {
-        const original = document.getElementById('textoReferencia').value;
+        const original = obterTextoReferenciaOriginalFeynman();
         const aluno = document.getElementById('textoAluno').value;
 
         if(!original || !aluno) return alert("Preencha os dois lados para a IA comparar.");
@@ -11668,12 +11781,19 @@
     let feynmanAudioCtx = null;
     let feynmanMediaStream = null;
     let feynmanScriptNode = null;
+    let feynmanZeroGainNode = null;
     let feynmanWS = null;
     let feynmanIsRecording = false;
     let feynmanIsSetupComplete = false;
+    let feynmanAguardandoAvaliacao = false;
+    let feynmanRecebeuAudioAvaliacao = false;
     let feynmanPlaybackAudioCtx = null;
     let feynmanNextPlayTime = 0;
     let feynmanTranscriptAccumulator = "";
+    let feynmanResumptionHandle = null;
+    let feynmanTimerInterval = null;
+    let feynmanStartTimeMs = 0;
+    let feynmanReconnecting = false;
 
     function downsampleBuffer(buffer, inputSampleRate, outputSampleRate) {
         if (outputSampleRate === inputSampleRate) {
@@ -11717,6 +11837,264 @@
         return window.btoa(binary);
     }
 
+    function formatarCronometroFeynman(ms) {
+        const totalSeg = Math.max(0, Math.floor(ms / 1000));
+        const mm = String(Math.floor(totalSeg / 60)).padStart(2, "0");
+        const ss = String(totalSeg % 60).padStart(2, "0");
+        return `${mm}:${ss}`;
+    }
+
+    function iniciarCronometroFeynman() {
+        pararCronometroFeynman();
+        feynmanStartTimeMs = Date.now();
+        feynmanTimerInterval = setInterval(() => {
+            if (!feynmanIsRecording) return;
+            const statusText = document.getElementById("feynmanLiveStatusText");
+            if (statusText) {
+                statusText.textContent = `🔴 Gravando (${formatarCronometroFeynman(Date.now() - feynmanStartTimeMs)}) — fale à vontade sem interrupções; clique em Encerrar quando terminar.`;
+            }
+        }, 1000);
+    }
+
+    function pararCronometroFeynman() {
+        if (feynmanTimerInterval) {
+            clearInterval(feynmanTimerInterval);
+            feynmanTimerInterval = null;
+        }
+    }
+
+    function garantirAudioPlaybackDesbloqueado() {
+        try {
+            if (!feynmanPlaybackAudioCtx || feynmanPlaybackAudioCtx.state === "closed") {
+                feynmanPlaybackAudioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
+                feynmanNextPlayTime = 0;
+            }
+            if (feynmanPlaybackAudioCtx.state === "suspended") {
+                feynmanPlaybackAudioCtx.resume().catch(() => {});
+            }
+        } catch (_) {}
+    }
+
+    function falarTextoFallbackPtBR(texto) {
+        try {
+            if (!("speechSynthesis" in window)) return;
+            window.speechSynthesis.cancel();
+            const limpo = String(texto || "").replace(/[#*_`>]/g, " ").replace(/\s+/g, " ").trim();
+            if (!limpo) return;
+            const utter = new SpeechSynthesisUtterance(limpo);
+            utter.lang = "pt-BR";
+            utter.rate = 1.05;
+            window.speechSynthesis.speak(utter);
+        } catch (_) {}
+    }
+
+    async function fallbackAvaliacaoTextoEAudioFeynman() {
+        const statusText = document.getElementById("feynmanLiveStatusText");
+        const textoOrig = obterTextoReferenciaOriginalFeynman();
+        const textoAlunoVal = (document.getElementById("textoAluno")?.value || "").trim();
+        if (!textoOrig || !textoAlunoVal) {
+            if (statusText) statusText.textContent = "Gravação encerrada. Se o áudio não foi captado, digite ou grave novamente.";
+            return;
+        }
+        if (statusText) statusText.textContent = "🔄 Finalizando avaliação do Preceptor (áudio + texto)...";
+        try {
+            const data = await callWorker({
+                action: "corrigir_resumo",
+                textoOriginal: textoOrig,
+                textoAluno: textoAlunoVal
+            }, "corrigir_resumo (fallback feynman)");
+            const fb = data?.feedback || "Avaliação concluída.";
+            feynmanTranscriptAccumulator = fb;
+            exibirTextoFeedbackFeynman(fb);
+            falarTextoFallbackPtBR(fb);
+            if (statusText) statusText.textContent = "✅ Avaliação concluída pelo Preceptor (áudio e texto).";
+        } catch (err) {
+            console.error("Fallback Feynman falhou:", err);
+            if (statusText) statusText.textContent = "Erro ao concluir avaliação. Clique em 'Comparar e Corrigir' abaixo.";
+        }
+    }
+
+    async function conectarWebSocketFeynman(isReconnect = false) {
+        const btnIniciar = document.getElementById("btnIniciarFeynmanAudio");
+        const btnEncerrar = document.getElementById("btnEncerrarFeynmanAudio");
+        const pulseDot = document.getElementById("feynmanPulseDot");
+        const statusText = document.getElementById("feynmanLiveStatusText");
+
+        const token = await getFirebaseToken();
+        const wsUrl = WORKER_URL.replace(/^http/, "ws") + "feynman-live?token=" + encodeURIComponent(token);
+
+        if (feynmanWS && (feynmanWS.readyState === WebSocket.OPEN || feynmanWS.readyState === WebSocket.CONNECTING)) {
+            try { feynmanWS.close(1000, "Reconectando"); } catch (_) {}
+        }
+
+        feynmanWS = new WebSocket(wsUrl);
+        feynmanIsSetupComplete = false;
+
+        feynmanWS.onopen = () => {
+            // SEMPRE usa o texto ORIGINAL completo (mesmo quando o display está em Modo Tópicos!)
+            const textoRef = obterTextoReferenciaOriginalFeynman().substring(0, 24000);
+            const contextoRef = textoRef
+                ? `\n\nCONTEÚDO ORIGINAL COMPLETO DE REFERÊNCIA DA AULA:\n"""\n${textoRef}\n"""`
+                : "";
+
+            const setupObj = {
+                model: "models/gemini-2.5-flash-native-audio-preview-09-2025",
+                generationConfig: {
+                    responseModalities: ["AUDIO"],
+                    speechConfig: {
+                        voiceConfig: {
+                            prebuiltVoiceConfig: {
+                                voiceName: "Aoede"
+                            }
+                        }
+                    }
+                },
+                // DESATIVA DETECÇÃO AUTOMÁTICA DE SILÊNCIO (VAD) PARA NUNCA INTERROMPER O ALUNO!
+                realtimeInputConfig: {
+                    automaticActivityDetection: {
+                        disabled: true
+                    }
+                },
+                sessionResumption: feynmanResumptionHandle ? { handle: feynmanResumptionHandle } : {},
+                inputAudioTranscription: {},
+                outputAudioTranscription: {},
+                systemInstruction: {
+                    parts: [{
+                        text: "Você é um Preceptor Sênior de Medicina (Ciclo Clínico) avaliando o aluno pelo Método Feynman. " +
+                              "REGRA ABSOLUTA: Ouça em silêncio absoluto toda a explicação do aluno até ele encerrar manualmente. NÃO interrompa. " +
+                              "Ao receber o encerramento, compare a explicação do aluno contra o CONTEÚDO ORIGINAL COMPLETO DE REFERÊNCIA (não apenas tópicos) e responda em português brasileiro de forma clara, didática e objetiva: " +
+                              "1) Pontos acertados; 2) Erros conceituais, de dose ou de conduta; 3) O que faltou mencionar do texto original; 4) Nota final de 0 a 10." +
+                              contextoRef
+                    }]
+                }
+            };
+
+            feynmanWS.send(JSON.stringify({ setup: setupObj }));
+            if (statusText && !isReconnect) {
+                statusText.textContent = "A configurar sala de avaliação...";
+            }
+        };
+
+        feynmanWS.onmessage = async (event) => {
+            try {
+                let rawText = "";
+                if (typeof event.data === "string") {
+                    rawText = event.data;
+                } else if (event.data instanceof Blob) {
+                    rawText = await event.data.text();
+                } else if (event.data instanceof ArrayBuffer) {
+                    rawText = new TextDecoder("utf-8").decode(event.data);
+                }
+                if (!rawText) return;
+
+                const msg = JSON.parse(rawText);
+
+                if (msg.sessionResumptionUpdate?.newHandle) {
+                    feynmanResumptionHandle = msg.sessionResumptionUpdate.newHandle;
+                }
+
+                if (msg.error) {
+                    console.error("Erro na sessão de áudio:", msg.error);
+                    if (feynmanAguardandoAvaliacao) {
+                        feynmanAguardandoAvaliacao = false;
+                        await fallbackAvaliacaoTextoEAudioFeynman();
+                    } else {
+                        alert("Não foi possível manter a conexão de áudio. Tente novamente.");
+                        window.encerrarFeynmanAudio(true);
+                    }
+                    return;
+                }
+
+                // Assim que o Google confirma o setupComplete, inicia captura e sinaliza activityStart
+                if (msg.setupComplete !== undefined && !feynmanIsSetupComplete) {
+                    feynmanIsSetupComplete = true;
+                    feynmanReconnecting = false;
+
+                    try {
+                        feynmanWS.send(JSON.stringify({ realtimeInput: { activityStart: {} } }));
+                    } catch (_) {}
+
+                    if (!isReconnect) {
+                        await iniciarCapturaMicrofoneFeynman();
+                        if (btnIniciar) { btnIniciar.style.display = "none"; btnIniciar.disabled = false; }
+                        if (btnEncerrar) btnEncerrar.style.display = "inline-flex";
+                        if (pulseDot) pulseDot.style.display = "inline-block";
+                        iniciarCronometroFeynman();
+                    }
+                    return;
+                }
+
+                // Transcrição do que o aluno está a falar (preenche o campo "SEU RESUMO" em tempo real)
+                const userTranscript = msg.serverContent?.inputTranscription?.text;
+                if (userTranscript) {
+                    const campoAluno = document.getElementById("textoAluno");
+                    if (campoAluno) {
+                        campoAluno.value += userTranscript;
+                        campoAluno.scrollTop = campoAluno.scrollHeight;
+                    }
+                }
+
+                // Enquanto o aluno estiver gravando, IGNORA qualquer saída prematura do modelo para nunca interromper!
+                if (feynmanIsRecording) {
+                    return;
+                }
+
+                // Transcrição em texto da avaliação falada pelo Preceptor
+                const modelTranscript = msg.serverContent?.outputTranscription?.text;
+                if (modelTranscript) {
+                    feynmanTranscriptAccumulator += modelTranscript;
+                    exibirTextoFeedbackFeynman(feynmanTranscriptAccumulator);
+                }
+
+                // Partes de áudio (PCM 24kHz) ou texto enviadas pelo modelo (ignorando pensamentos internos)
+                const parts = msg.serverContent?.modelTurn?.parts || [];
+                for (const part of parts) {
+                    if (part.thought) continue;
+                    if (part.text && !modelTranscript) {
+                        feynmanTranscriptAccumulator += part.text;
+                        exibirTextoFeedbackFeynman(feynmanTranscriptAccumulator);
+                    }
+                    if (part.inlineData && part.inlineData.data) {
+                        feynmanRecebeuAudioAvaliacao = true;
+                        reproduzirChunkAudioFeynman(part.inlineData.data);
+                    }
+                }
+
+                if (msg.serverContent?.turnComplete && !feynmanIsRecording) {
+                    feynmanAguardandoAvaliacao = false;
+                    if (statusText) statusText.textContent = "✅ Avaliação concluída pelo Preceptor (áudio e texto).";
+                }
+            } catch (e) {
+                console.error("❌ [FEYNMAN WS MESSAGE]", e);
+            }
+        };
+
+        feynmanWS.onerror = (err) => {
+            console.error("❌ [FEYNMAN WS ERROR]", err);
+        };
+
+        feynmanWS.onclose = async (event) => {
+            console.log("🔌 [FEYNMAN WS CLOSED]", event.code, event.reason);
+            // Se caiu no meio de uma explicação longa (ex: limite de tempo do WS), reconecta mantendo o microfone e a transcrição!
+            if (feynmanIsRecording && !feynmanReconnecting) {
+                feynmanReconnecting = true;
+                if (statusText) statusText.textContent = "🔄 Reconectando canal de áudio sem perder sua explicação...";
+                try {
+                    await conectarWebSocketFeynman(true);
+                } catch (_) {
+                    feynmanReconnecting = false;
+                    window.encerrarFeynmanAudio(true);
+                }
+                return;
+            }
+            // Se caiu enquanto aguardava a resposta final do Preceptor, aciona fallback automático (áudio + texto)
+            if (feynmanAguardandoAvaliacao && !feynmanRecebeuAudioAvaliacao) {
+                feynmanAguardandoAvaliacao = false;
+                await fallbackAvaliacaoTextoEAudioFeynman();
+            }
+        };
+    }
+
     window.iniciarFeynmanAudio = async () => {
         if (!usuarioEhVip()) {
             window.mostrarModalUpgrade();
@@ -11724,16 +12102,15 @@
         }
 
         const btnIniciar = document.getElementById("btnIniciarFeynmanAudio");
-        const btnEncerrar = document.getElementById("btnEncerrarFeynmanAudio");
-        const pulseDot = document.getElementById("feynmanPulseDot");
         const statusText = document.getElementById("feynmanLiveStatusText");
 
-        try {
-            // Fecha qualquer sessão anterior pendente
-            if (feynmanWS && feynmanWS.readyState === WebSocket.OPEN) {
-                try { feynmanWS.close(1000, "Nova sessão iniciada"); } catch (_) {}
-            }
+        // Desbloqueia o AudioContext de reprodução dentro do gesto de clique do usuário!
+        garantirAudioPlaybackDesbloqueado();
+        if ("speechSynthesis" in window) {
+            try { window.speechSynthesis.cancel(); } catch (_) {}
+        }
 
+        try {
             btnIniciar.disabled = true;
             statusText.textContent = "A solicitar acesso ao microfone...";
 
@@ -11746,133 +12123,14 @@
                 }
             });
 
-            statusText.textContent = "A ligar ao preceptor de voz...";
-            const token = await getFirebaseToken();
-            const wsUrl = WORKER_URL.replace(/^http/, "ws") + "feynman-live?token=" + encodeURIComponent(token);
-
-            feynmanWS = new WebSocket(wsUrl);
-            feynmanIsSetupComplete = false;
             feynmanTranscriptAccumulator = "";
+            feynmanResumptionHandle = null;
+            feynmanAguardandoAvaliacao = false;
+            feynmanRecebeuAudioAvaliacao = false;
+            feynmanReconnecting = false;
 
-            feynmanWS.onopen = () => {
-                const textoRef = (document.getElementById("textoReferencia")?.value || "").trim().substring(0, 12000);
-                const contextoRef = textoRef
-                    ? `\n\nCONTEÚDO DE REFERÊNCIA DA AULA:\n"""\n${textoRef}\n"""`
-                    : "";
-
-                const setupPayload = {
-                    setup: {
-                        model: "models/gemini-2.5-flash-native-audio-preview-09-2025",
-                        generationConfig: {
-                            responseModalities: ["AUDIO"],
-                            speechConfig: {
-                                voiceConfig: {
-                                    prebuiltVoiceConfig: {
-                                        voiceName: "Aoede"
-                                    }
-                                }
-                            }
-                        },
-                        inputAudioTranscription: {},
-                        outputAudioTranscription: {},
-                        systemInstruction: {
-                            parts: [{
-                                text: "Você é um Preceptor Sênior de Medicina avaliando o aluno pelo Método Feynman. " +
-                                      "REGRA ABSOLUTA: Ouça em silêncio absoluto toda a explicação do aluno. NÃO fale nada e NÃO interrompa enquanto o aluno apenas estiver explicando, mesmo que ele faça pausas para respirar ou pensar. " +
-                                      "Só forneça o seu feedback completo, detalhado e falado quando receber o comando final de que o aluno encerrou a explicação. " +
-                                      "No feedback final: 1) Elogie os pontos certos; 2) Corrija com rigor qualquer erro conceitual ou fisiopatológico; 3) Aponte o que faltou mencionar; 4) Dê uma nota de 0 a 10." +
-                                      contextoRef
-                            }]
-                        }
-                    }
-                };
-
-                feynmanWS.send(JSON.stringify(setupPayload));
-                statusText.textContent = "A configurar sala de avaliação...";
-            };
-
-            feynmanWS.onmessage = async (event) => {
-                try {
-                    let rawText = "";
-                    if (typeof event.data === "string") {
-                        rawText = event.data;
-                    } else if (event.data instanceof Blob) {
-                        rawText = await event.data.text();
-                    } else if (event.data instanceof ArrayBuffer) {
-                        rawText = new TextDecoder("utf-8").decode(event.data);
-                    }
-                    if (!rawText) return;
-
-                    const msg = JSON.parse(rawText);
-
-                    if (msg.error) {
-                        console.error("Erro na sessão de áudio.");
-                        alert("Não foi possível manter a conexão de áudio. Tente novamente.");
-                        window.encerrarFeynmanAudio(true);
-                        return;
-                    }
-
-                    // Assim que o Google confirma o setupComplete, inicia a captura real do microfone
-                    if (msg.setupComplete !== undefined && !feynmanIsSetupComplete) {
-                        feynmanIsSetupComplete = true;
-                        await iniciarCapturaMicrofoneFeynman();
-                        btnIniciar.style.display = "none";
-                        btnIniciar.disabled = false;
-                        btnEncerrar.style.display = "inline-flex";
-                        pulseDot.style.display = "inline-block";
-                        statusText.textContent = "🔴 A gravar: explique o tema em voz alta (clique em Encerrar quando terminar).";
-                        return;
-                    }
-
-                    // Transcrição do que o aluno está a falar (preenche o campo "SEU RESUMO" em tempo real)
-                    const userTranscript = msg.serverContent?.inputTranscription?.text;
-                    if (userTranscript) {
-                        const campoAluno = document.getElementById("textoAluno");
-                        if (campoAluno) {
-                            campoAluno.value += userTranscript;
-                        }
-                    }
-
-                    // Transcrição em texto da avaliação falada pelo Preceptor
-                    const modelTranscript = msg.serverContent?.outputTranscription?.text;
-                    if (modelTranscript) {
-                        feynmanTranscriptAccumulator += modelTranscript;
-                        exibirTextoFeedbackFeynman(feynmanTranscriptAccumulator);
-                    }
-
-                    // Partes de áudio (PCM 24kHz) ou texto enviadas pelo modelo
-                    const parts = msg.serverContent?.modelTurn?.parts || [];
-                    for (const part of parts) {
-                        if (part.text) {
-                            feynmanTranscriptAccumulator += part.text;
-                            exibirTextoFeedbackFeynman(feynmanTranscriptAccumulator);
-                        }
-                        if (part.inlineData && part.inlineData.data) {
-                            reproduzirChunkAudioFeynman(part.inlineData.data);
-                        }
-                    }
-
-                    if (msg.serverContent?.turnComplete && !feynmanIsRecording) {
-                        statusText.textContent = "✅ Avaliação concluída pelo Preceptor.";
-                    }
-                } catch (e) {
-                    console.error("❌ [FEYNMAN WS MESSAGE]", e);
-                }
-            };
-
-            feynmanWS.onerror = (err) => {
-                console.error("❌ [FEYNMAN WS ERROR]", err);
-                statusText.textContent = "Erro na ligação de voz.";
-            };
-
-            feynmanWS.onclose = (event) => {
-                console.log("🔌 [FEYNMAN WS CLOSED]", event.code, event.reason);
-                if (feynmanIsRecording) {
-                    window.encerrarFeynmanAudio(true);
-                    statusText.textContent = "Sessão de áudio encerrada.";
-                }
-            };
-
+            statusText.textContent = "A ligar ao preceptor de voz...";
+            await conectarWebSocketFeynman(false);
         } catch (err) {
             console.error("❌ [FEYNMAN INIT ERROR]", err);
             btnIniciar.disabled = false;
@@ -11892,6 +12150,10 @@
         const source = feynmanAudioCtx.createMediaStreamSource(feynmanMediaStream);
         feynmanScriptNode = feynmanAudioCtx.createScriptProcessor(4096, 1, 1);
 
+        // GainNode em 0 elimina qualquer retorno/eco do microfone nos alto-falantes
+        feynmanZeroGainNode = feynmanAudioCtx.createGain();
+        feynmanZeroGainNode.gain.value = 0;
+
         feynmanIsRecording = true;
 
         feynmanScriptNode.onaudioprocess = (audioProcessingEvent) => {
@@ -11903,18 +12165,21 @@
             const pcm16Buffer = floatTo16BitPCM(downsampled);
             const base64Audio = arrayBufferToBase64(pcm16Buffer);
 
-            feynmanWS.send(JSON.stringify({
-                realtimeInput: {
-                    mediaChunks: [{
-                        mimeType: "audio/pcm;rate=16000",
-                        data: base64Audio
-                    }]
-                }
-            }));
+            try {
+                feynmanWS.send(JSON.stringify({
+                    realtimeInput: {
+                        mediaChunks: [{
+                            mimeType: "audio/pcm;rate=16000",
+                            data: base64Audio
+                        }]
+                    }
+                }));
+            } catch (_) {}
         };
 
         source.connect(feynmanScriptNode);
-        feynmanScriptNode.connect(feynmanAudioCtx.destination);
+        feynmanScriptNode.connect(feynmanZeroGainNode);
+        feynmanZeroGainNode.connect(feynmanAudioCtx.destination);
     }
 
     function exibirTextoFeedbackFeynman(texto) {
@@ -11929,10 +12194,20 @@
 
     window.encerrarFeynmanAudio = (fromErrorOrClose = false) => {
         feynmanIsRecording = false;
+        pararCronometroFeynman();
+
+        // Garante AudioContext de playback ativo no gesto do clique em Encerrar
+        if (!fromErrorOrClose) {
+            garantirAudioPlaybackDesbloqueado();
+        }
 
         if (feynmanScriptNode) {
             try { feynmanScriptNode.disconnect(); } catch (_) {}
             feynmanScriptNode = null;
+        }
+        if (feynmanZeroGainNode) {
+            try { feynmanZeroGainNode.disconnect(); } catch (_) {}
+            feynmanZeroGainNode = null;
         }
         if (feynmanAudioCtx) {
             try { feynmanAudioCtx.close(); } catch (_) {}
@@ -11956,20 +12231,48 @@
         if (pulseDot) pulseDot.style.display = "none";
 
         if (!fromErrorOrClose && feynmanWS && feynmanWS.readyState === WebSocket.OPEN) {
-            statusText.textContent = "🎧 Explicação encerrada. A ouvir a avaliação do Preceptor...";
-            // Envia comando final para o Preceptor avaliar toda a explicação
-            feynmanWS.send(JSON.stringify({
-                clientContent: {
-                    turns: [{
-                        role: "user",
-                        parts: [{
-                            text: "Encerrei a minha explicação. Por favor, faça agora a sua avaliação completa em voz alta seguindo as instruções de sistema."
-                        }]
-                    }],
-                    turnComplete: true
+            feynmanAguardandoAvaliacao = true;
+            feynmanRecebeuAudioAvaliacao = false;
+            statusText.textContent = "🎧 Explicação encerrada. Aguardando avaliação do Preceptor (áudio + texto)...";
+
+            // 1. Encerra explicitamente o bloco de atividade de voz (VAD manual)
+            try {
+                feynmanWS.send(JSON.stringify({ realtimeInput: { activityEnd: {} } }));
+            } catch (_) {}
+
+            // 2. Envia comando final com a transcrição acumulada (caso houve reconexão no meio) para garantir avaliação completa
+            const transcricaoCompleta = (document.getElementById("textoAluno")?.value || "").trim();
+            const reforcoTranscricao = transcricaoCompleta
+                ? `\n\nTranscrição completa do que expliquei:\n"""\n${transcricaoCompleta.slice(0, 18000)}\n"""`
+                : "";
+
+            try {
+                feynmanWS.send(JSON.stringify({
+                    clientContent: {
+                        turns: [{
+                            role: "user",
+                            parts: [{
+                                text: "Encerrei minha explicação agora. Compare TUDO que expliquei com o texto original completo de referência e faça sua avaliação detalhada em voz alta e em texto (acertos, erros conceituais/doses, o que faltou e nota de 0 a 10)." + reforcoTranscricao
+                            }]
+                        }],
+                        turnComplete: true
+                    }
+                }));
+            } catch (_) {
+                fallbackAvaliacaoTextoEAudioFeynman();
+            }
+
+            // Rede de segurança: se em 18s não chegar áudio nem texto pelo WS, aciona fallback automático
+            setTimeout(() => {
+                if (feynmanAguardandoAvaliacao && !feynmanRecebeuAudioAvaliacao && !feynmanTranscriptAccumulator.trim()) {
+                    feynmanAguardandoAvaliacao = false;
+                    fallbackAvaliacaoTextoEAudioFeynman();
                 }
-            }));
+            }, 18000);
+        } else if (!fromErrorOrClose) {
+            fallbackAvaliacaoTextoEAudioFeynman();
         } else if (fromErrorOrClose && feynmanWS) {
+            feynmanAguardandoAvaliacao = false;
             try { feynmanWS.close(1000, "Encerrado"); } catch (_) {}
             feynmanWS = null;
         }
@@ -11977,6 +12280,9 @@
 
     window.fecharModalCorretor = () => {
         window.encerrarFeynmanAudio(true);
+        if ("speechSynthesis" in window) {
+            try { window.speechSynthesis.cancel(); } catch (_) {}
+        }
         if (feynmanPlaybackAudioCtx) {
             try { feynmanPlaybackAudioCtx.close(); } catch (_) {}
             feynmanPlaybackAudioCtx = null;
@@ -11993,13 +12299,7 @@
                 rawBytes[i] = binaryString.charCodeAt(i);
             }
 
-            if (!feynmanPlaybackAudioCtx) {
-                feynmanPlaybackAudioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
-                feynmanNextPlayTime = 0;
-            }
-            if (feynmanPlaybackAudioCtx.state === 'suspended') {
-                await feynmanPlaybackAudioCtx.resume();
-            }
+            garantirAudioPlaybackDesbloqueado();
 
             const pcm16 = new Int16Array(rawBytes.buffer);
             const float32 = new Float32Array(pcm16.length);
@@ -12024,7 +12324,6 @@
             console.error("❌ [AUDIO PLAYBACK]", e);
         }
     }
-
 
     </script>
     <script type="module" src="padrao_simulado.js"></script>
