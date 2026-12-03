@@ -6525,6 +6525,21 @@
 
         try {
             let nomeParaApagar = "";
+            const urlsR2ParaApagar = new Set();
+
+            const coletarMidiasR2 = (obj) => {
+                if (!obj || typeof obj !== "object") return;
+                if (typeof obj.pdfUrl === "string" && obj.pdfUrl.includes("/media/planners/")) {
+                    urlsR2ParaApagar.add(obj.pdfUrl);
+                }
+                if (typeof obj.url === "string" && obj.url.includes("/media/planners/")) {
+                    urlsR2ParaApagar.add(obj.url);
+                }
+                if (typeof obj.contentHTML === "string" && obj.contentHTML.includes("/media/planners/")) {
+                    const matches = obj.contentHTML.match(/https?:\/\/[^"'\s<>]+\/media\/planners\/[^"'\s<>]+/gi) || [];
+                    matches.forEach(u => urlsR2ParaApagar.add(u));
+                }
+            };
 
             // CENÁRIO A: Aberto pelo Cronograma (Tarefa)
             if (editingDocId) {
@@ -6532,6 +6547,7 @@
                 const docSnap = await getDoc(docRef);
                 if (docSnap.exists()) {
                     const data = docSnap.data();
+                    coletarMidiasR2(data);
                     // Limpa tags como [REC], [D+1] para pegar o nome base
                     nomeParaApagar = data.titulo.replace(/\[.*?\]/, '').trim();
                     await deleteDoc(docRef); // Apaga a tarefa que estava aberta
@@ -6543,6 +6559,7 @@
                 const libSnap = await getDoc(libRef);
                 if (libSnap.exists()) {
                     const data = libSnap.data();
+                    coletarMidiasR2(data);
                     nomeParaApagar = data.nome.trim();
                     await deleteDoc(libRef); // Apaga o arquivo da biblioteca
                 }
@@ -6560,9 +6577,11 @@
             const qTasks = query(collection(db, "planners", currentUID, "tasks"));
             const allTasks = await getDocs(qTasks);
             allTasks.forEach(d => {
-                const tTitle = d.data().titulo.replace(/\[.*?\]/, '').trim();
+                const td = d.data();
+                const tTitle = (td.titulo || '').replace(/\[.*?\]/, '').trim();
                 // Apaga se tiver o mesmo nome E não for o que a gente já apagou acima
                 if (tTitle === nomeParaApagar && d.id !== editingDocId) { 
+                    coletarMidiasR2(td);
                     deletions.push(deleteDoc(d.ref));
                 }
             });
@@ -6571,12 +6590,26 @@
             const qLib = query(collection(db, "planners", currentUID, "arquivos"));
             const allLib = await getDocs(qLib);
             allLib.forEach(d => {
-                if (d.data().nome.trim() === nomeParaApagar && d.id !== viewingLibraryId) {
+                const ld = d.data();
+                if ((ld.nome || '').trim() === nomeParaApagar && d.id !== viewingLibraryId) {
+                    coletarMidiasR2(ld);
                     deletions.push(deleteDoc(d.ref)); 
                 }
             });
 
             await Promise.all(deletions);
+
+            // 3. Remove do Cloudflare R2 (PDFs e imagens do editor vinculadas a este estudo)
+            if (urlsR2ParaApagar.size > 0) {
+                try {
+                    await callWorker({
+                        action: "deletar_media",
+                        urls: Array.from(urlsR2ParaApagar)
+                    }, "deletar_media");
+                } catch (errR2) {
+                    console.warn("Aviso ao limpar arquivos no Cloudflare R2:", errR2);
+                }
+            }
 
             invalidarIndiceBuscaGlobal();
             showFeedback("✅ Tudo excluído com sucesso!", false);
