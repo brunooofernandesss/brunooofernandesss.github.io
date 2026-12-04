@@ -5441,7 +5441,8 @@
                         } else if (t.quizId && currentUID) {
                             try {
                                 const snapQuiz = await getDoc(doc(db, "planners", currentUID, "quizzes", t.quizId));
-                                window.abrirQuizPlayer(tituloSeguro, snapQuiz.exists() ? (snapQuiz.data().html || '') : '');
+                                const qd = snapQuiz.exists() ? snapQuiz.data() : null;
+                                window.abrirQuizPlayer(tituloSeguro, qd?.html || '', { quizId: t.quizId, progresso: qd?.progresso || null });
                             } catch (_) {
                                 window.abrirQuizPlayer(tituloSeguro, '');
                             }
@@ -8676,6 +8677,7 @@
     window.fecharModal = () => document.getElementById('modalEditor').style.display = 'none';
     window.fecharModalView = () => {
         if (typeof window.encerrarRoastMedSessao === 'function') window.encerrarRoastMedSessao();
+        if (typeof window.finalizarEstadoProgressoQuizAoFechar === 'function') window.finalizarEstadoProgressoQuizAoFechar();
         document.getElementById('modalView').style.display = 'none';
         if (typeof window.limparEstadoVisualMarcador === 'function') window.limparEstadoVisualMarcador();
     };
@@ -9133,6 +9135,11 @@
         
         const feedback = card.querySelector('.quiz-feedback');
         if(feedback) feedback.style.display = 'block';
+
+        // 💾 Persistência silenciosa de progresso do simulado no Firestore
+        if (typeof window.registrarProgressoQuestaoQuiz === 'function') {
+            window.registrarProgressoQuestaoQuiz(card, el, Boolean(isCorrect));
+        }
 
         // 🔥 ROAST MED — Comentário em tempo real (Voz Live ou Só Texto)
         if (typeof window.dispararRoastMedNaQuestao === 'function') {
@@ -9629,6 +9636,7 @@ Faça agora seu comentário falado no personagem!`;
     window.executarJulgamentoSimuladoRoast = async () => {
         const respondidas = roastStats.acertos + roastStats.erros;
         if (respondidas === 0) return alert("Responda pelo menos 1 questão antes de pedir o Julgamento do Simulado!");
+        quizJulgamentoSolicitado = true;
 
         const p = ROAST_PERSONAGENS[roastMedConfig.personagem] || ROAST_PERSONAGENS.examinador;
         const container = document.getElementById("roastMedJulgamentoSlot");
@@ -9685,8 +9693,87 @@ Faça agora seu comentário falado no personagem!`;
         }
     };
 
-    window.abrirQuizPlayer = (titulo, htmlContent) => {
+    let quizAtivoDocId = null;
+    let quizProgressoLocal = {};
+    let quizJulgamentoSolicitado = false;
+    let quizTotalCardsAtual = 0;
+    let quizSaveTimer = null;
+
+    function salvarProgressoQuizFirestore(quizId, respostasObj) {
+        if (!quizId || !currentUID) return;
+        const payload = {
+            progresso: {
+                respostas: { ...respostasObj },
+                atualizadoEm: Date.now()
+            }
+        };
+        updateDoc(doc(db, "planners", currentUID, "quizzes", quizId), payload).catch(err => {
+            console.warn("Aviso ao salvar progresso do simulado:", err);
+        });
+    }
+
+    function limparProgressoQuizFirestore(quizId) {
+        if (!quizId || !currentUID) return;
+        updateDoc(doc(db, "planners", currentUID, "quizzes", quizId), { progresso: null }).catch(err => {
+            console.warn("Aviso ao limpar progresso do simulado:", err);
+        });
+    }
+
+    window.registrarProgressoQuestaoQuiz = (card, optEl, isCorrect) => {
+        if (!quizAtivoDocId || !currentUID || !card || !optEl) return;
+        const scrollArea = document.getElementById('quizCardsScrollArea');
+        if (!scrollArea) return;
+        const cards = Array.from(scrollArea.querySelectorAll('.quiz-card'));
+        const cardIdx = cards.indexOf(card);
+        const optIdx = Array.from(optEl.parentElement.children).indexOf(optEl);
+        if (cardIdx < 0 || optIdx < 0) return;
+
+        quizProgressoLocal[String(cardIdx)] = { optIdx, isCorrect: Boolean(isCorrect) };
+        const totalCards = cards.length;
+        const totalRespondidas = Object.keys(quizProgressoLocal).length;
+
+        if (quizSaveTimer) {
+            clearTimeout(quizSaveTimer);
+            quizSaveTimer = null;
+        }
+
+        if (totalCards > 0 && totalRespondidas >= totalCards) {
+            // Completou 100%: limpa o progresso salvo para permitir refazer do zero na próxima abertura
+            limparProgressoQuizFirestore(quizAtivoDocId);
+            return;
+        }
+
+        const idSnapshot = quizAtivoDocId;
+        const respSnapshot = { ...quizProgressoLocal };
+        quizSaveTimer = setTimeout(() => {
+            quizSaveTimer = null;
+            salvarProgressoQuizFirestore(idSnapshot, respSnapshot);
+        }, 250);
+    };
+
+    window.finalizarEstadoProgressoQuizAoFechar = () => {
+        if (quizSaveTimer) {
+            clearTimeout(quizSaveTimer);
+            quizSaveTimer = null;
+            if (quizAtivoDocId && !quizJulgamentoSolicitado && Object.keys(quizProgressoLocal).length < quizTotalCardsAtual) {
+                salvarProgressoQuizFirestore(quizAtivoDocId, quizProgressoLocal);
+            }
+        }
+        if (quizAtivoDocId && (quizJulgamentoSolicitado || (quizTotalCardsAtual > 0 && Object.keys(quizProgressoLocal).length >= quizTotalCardsAtual))) {
+            limparProgressoQuizFirestore(quizAtivoDocId);
+        }
+        quizAtivoDocId = null;
+        quizProgressoLocal = {};
+        quizJulgamentoSolicitado = false;
+        quizTotalCardsAtual = 0;
+    };
+
+    window.abrirQuizPlayer = (titulo, htmlContent, opts = {}) => {
         window.encerrarRoastMedSessao();
+        if (quizSaveTimer) { clearTimeout(quizSaveTimer); quizSaveTimer = null; }
+        quizAtivoDocId = opts?.quizId || null;
+        quizProgressoLocal = {};
+        quizJulgamentoSolicitado = false;
         document.getElementById('viewTitle').textContent = titulo;
         document.getElementById('viewTagDisplay').textContent = "Simulado";
         document.getElementById('viewTypeIcon').innerHTML = '<i class="fas fa-brain" style="color:#9065b0; font-size:20px;"></i>';
@@ -9744,11 +9831,62 @@ Faça agora seu comentário falado no personagem!`;
             <div id="quizCardsScrollArea" style="padding:20px; overflow-y:auto; flex:1; background:#fcfcfc;">${safeQuizHtml}</div>
         `;
 
+        const allCards = Array.from(container.querySelectorAll('#quizCardsScrollArea .quiz-card'));
+        quizTotalCardsAtual = allCards.length;
         roastStats = {
             acertos: 0,
             erros: 0,
-            total: container.querySelectorAll('.quiz-card').length
+            total: allCards.length
         };
+
+        // Restaura respostas parciais salvas no Firestore e rola silenciosamente para a primeira questão em aberto
+        const respostasSalvas = opts?.progresso?.respostas;
+        if (respostasSalvas && typeof respostasSalvas === 'object' && allCards.length > 0) {
+            const entradasValidas = Object.entries(respostasSalvas).filter(([idxStr, r]) => {
+                const idx = Number(idxStr);
+                return Number.isInteger(idx) && idx >= 0 && idx < allCards.length && r && typeof r.optIdx === 'number';
+            });
+
+            if (entradasValidas.length >= allCards.length) {
+                // Já havia sido concluído 100%: garante reset limpo
+                if (quizAtivoDocId) limparProgressoQuizFirestore(quizAtivoDocId);
+            } else if (entradasValidas.length > 0) {
+                for (const [idxStr, r] of entradasValidas) {
+                    const card = allCards[Number(idxStr)];
+                    const optsBox = card?.querySelector('.quiz-options');
+                    const optEl = optsBox?.children?.[r.optIdx];
+                    if (!card || !optsBox || !optEl) continue;
+
+                    optsBox.classList.add('answered');
+                    if (r.isCorrect) {
+                        optEl.classList.add('correct');
+                        roastStats.acertos++;
+                    } else {
+                        optEl.classList.add('wrong');
+                        roastStats.erros++;
+                        for (const sib of optsBox.children) {
+                            if (sib.getAttribute('data-quiz-correct') === 'true' || (sib.getAttribute('onclick') && sib.getAttribute('onclick').includes('true'))) {
+                                sib.classList.add('correct');
+                            }
+                        }
+                    }
+                    const fb = card.querySelector('.quiz-feedback');
+                    if (fb) fb.style.display = 'block';
+                    quizProgressoLocal[idxStr] = { optIdx: r.optIdx, isCorrect: Boolean(r.isCorrect) };
+                }
+
+                // Encontra a primeira questão ainda não respondida (cobre tanto sequência quanto questão pulada)
+                const primeiroPendenteIdx = allCards.findIndex((_, idx) => !quizProgressoLocal[String(idx)]);
+                if (primeiroPendenteIdx >= 0) {
+                    setTimeout(() => {
+                        const targetCard = allCards[primeiroPendenteIdx];
+                        if (targetCard && typeof targetCard.scrollIntoView === 'function') {
+                            targetCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        }
+                    }, 90);
+                }
+            }
+        }
         atualizarPlacarRoastUI();
 
         document.getElementById('btnToggleRoastAtivo').onclick = function() {
@@ -9845,18 +9983,55 @@ Faça agora seu comentário falado no personagem!`;
         const snap = await getDoc(doc(db, "planners", currentUID, "quizzes", id));
         if(snap.exists()) {
             const d = snap.data();
-            window.abrirQuizPlayer(d.titulo, d.html);
+            window.abrirQuizPlayer(d.titulo, d.html, { quizId: id, progresso: d.progresso || null });
         }
     };
 
-    // --- EXCLUIR SIMULADO SALVO (NOVO) ---
+    // --- EXCLUIR SIMULADO SALVO (REMOVE DO FIRESTORE E LIMPA IMAGENS NO R2) ---
     window.excluirQuiz = async (id) => {
         if(!confirm("Tem certeza que deseja excluir este simulado permanentemente?")) return;
         
         try {
-            await deleteDoc(doc(db, "planners", currentUID, "quizzes", id));
-            showFeedback("🗑️ Simulado excluído.", false);
-            carregarAbaQuizzes(); // Atualiza a lista na hora
+            const quizRef = doc(db, "planners", currentUID, "quizzes", id);
+            const urlsR2ParaApagar = new Set();
+
+            // Coleta todas as URLs de imagens vinculadas a este simulado antes de apagar
+            try {
+                const snapQuiz = await getDoc(quizRef);
+                if (snapQuiz.exists()) {
+                    const qData = snapQuiz.data() || {};
+                    if (Array.isArray(qData.imagensUrls)) {
+                        for (const u of qData.imagensUrls) {
+                            if (typeof u === 'string' && u.includes('/media/planners/')) urlsR2ParaApagar.add(u);
+                        }
+                    }
+                    const htmlStr = typeof qData.html === 'string' ? qData.html : '';
+                    const matches = htmlStr.match(/https?:\/\/[^"'\s<>]+\/media\/planners\/[^"'\s<>]+/g) || [];
+                    for (const u of matches) urlsR2ParaApagar.add(u);
+                }
+            } catch (errColeta) {
+                console.warn("Aviso ao coletar imagens do simulado:", errColeta);
+            }
+
+            await deleteDoc(quizRef);
+
+            // Remove as imagens do armazenamento em nuvem em lotes de até 50 URLs
+            if (urlsR2ParaApagar.size > 0) {
+                const listaUrls = Array.from(urlsR2ParaApagar);
+                for (let i = 0; i < listaUrls.length; i += 50) {
+                    try {
+                        await callWorker({
+                            action: "deletar_media",
+                            urls: listaUrls.slice(i, i + 50)
+                        }, "deletar_media");
+                    } catch (errR2) {
+                        console.warn("Aviso ao remover imagens do simulado no armazenamento:", errR2);
+                    }
+                }
+            }
+
+            showFeedback("Simulado e imagens vinculados excluídos.", false);
+            carregarAbaQuizzes();
         } catch(e) {
             console.error(e);
             alert("Erro ao excluir simulado.");
@@ -14419,13 +14594,14 @@ ${altsHtml}
             atualizarProgressoImportProva(95, `Salvando simulado interativo com ${questoesFinais.length} questões...`);
             const htmlSimuladoFinal = montarHtmlSimuladoDeQuestoes(questoesFinais, mapaImagensUrl);
 
-            await addDoc(collection(db, "planners", currentUID, "quizzes"), {
+            const novoQuizRef = await addDoc(collection(db, "planners", currentUID, "quizzes"), {
                 titulo: `${tituloFinal} (${questoesFinais.length} questões)`,
                 html: htmlSimuladoFinal,
                 criadoEm: serverTimestamp(),
                 origemId: null,
                 importadoPDF: true,
-                totalQuestoes: questoesFinais.length
+                totalQuestoes: questoesFinais.length,
+                imagensUrls: Array.from(mapaImagensUrl.values())
             });
 
             atualizarProgressoImportProva(100, `Concluído: ${questoesFinais.length} questões importadas com sucesso.`);
@@ -14434,7 +14610,7 @@ ${altsHtml}
             importProvaEmAndamento = false;
             window.fecharModalImportarProvaPDF();
             showFeedback(`Simulado importado com ${questoesFinais.length} questões!`, false);
-            window.abrirQuizPlayer(`${tituloFinal} (${questoesFinais.length} questões)`, htmlSimuladoFinal);
+            window.abrirQuizPlayer(`${tituloFinal} (${questoesFinais.length} questões)`, htmlSimuladoFinal, { quizId: novoQuizRef.id, progresso: null });
         } catch (err) {
             console.error("Erro ao importar prova de PDF:", err);
             alert("Não foi possível importar a prova: " + (err?.message || "Erro desconhecido."));
