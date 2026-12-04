@@ -1448,7 +1448,7 @@
             </div>
             <div style="display:flex; align-items:center; gap:6px;">
                 <button type="button" onclick="window.mostrarPerguntasProntasGemma()" title="Ver perguntas rápidas sobre o site" style="background:rgba(255,255,255,0.18); border:none; color:white; padding:0 9px; height:28px; border-radius:6px; cursor:pointer; font-size:11.5px; font-weight:600;">
-                    ❓ Sobre o site
+                    Sobre o site
                 </button>
                 <button onclick="window.toggleGemmaChat()" style="background:rgba(255,255,255,0.18); border:none; color:white; width:28px; height:28px; border-radius:6px; cursor:pointer;">
                     <i class="fas fa-times"></i>
@@ -1464,8 +1464,8 @@
         </div>
 
         <div id="gemmaFreemiumBanner">
-            <span>Chat clínico livre exclusivo para apoiadores · Dúvidas acima liberadas para todos!</span>
-            <button type="button" onclick="window.mostrarModalUpgrade()">Apoiar / Liberar</button>
+            <span>Atendimento gratuito (até 15 mensagens/dia) · Libere o Preceptor completo</span>
+            <button type="button" onclick="window.abrirModalContaUsuario && window.abrirModalContaUsuario('plano')">Ver Planos</button>
         </div>
 
         <div class="gemma-chat-input-area">
@@ -1476,14 +1476,289 @@
         </div>
     </div>
 
+    <div id="modalContaUsuario" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.55); z-index:4500; align-items:center; justify-content:center; padding:16px; backdrop-filter:blur(2px); font-family:'Inter',system-ui,sans-serif;">
+        <div style="background:#ffffff; color:#0f172a; width:100%; max-width:680px; max-height:90vh; border-radius:14px; border:1px solid #e2e8f0; box-shadow:0 24px 60px rgba(15,23,42,0.22); display:flex; flex-direction:column; overflow:hidden;">
+            <div style="display:flex; align-items:center; justify-content:space-between; padding:18px 22px; border-bottom:1px solid #e2e8f0;">
+                <div>
+                    <h3 style="margin:0; font-size:16.5px; font-weight:700; color:#0f172a;">Minha Conta</h3>
+                    <div style="font-size:12px; color:#64748b; margin-top:2px;">Gerencie seu perfil, foto de exibição e assinatura</div>
+                </div>
+                <button type="button" onclick="window.fecharModalContaUsuario()" style="width:32px; height:32px; border-radius:8px; border:1px solid #e2e8f0; background:#ffffff; color:#475569; cursor:pointer; display:flex; align-items:center; justify-content:center;">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+
+            <div style="display:flex; gap:4px; padding:0 22px; border-bottom:1px solid #e2e8f0; background:#f8fafc;">
+                <button type="button" id="tabContaPerfil" onclick="window.alternarAbaContaUsuario('perfil')" style="padding:11px 14px; border:none; border-bottom:2px solid #0f172a; background:transparent; color:#0f172a; font-weight:600; font-size:13px; cursor:pointer; display:inline-flex; align-items:center; gap:7px;">
+                    <i class="fas fa-user" style="font-size:12px;"></i> Perfil
+                </button>
+                <button type="button" id="tabContaPlano" onclick="window.alternarAbaContaUsuario('plano')" style="padding:11px 14px; border:none; border-bottom:2px solid transparent; background:transparent; color:#64748b; font-weight:600; font-size:13px; cursor:pointer; display:inline-flex; align-items:center; gap:7px;">
+                    <i class="fas fa-credit-card" style="font-size:12px;"></i> Plano e Pagamento
+                </button>
+                <button type="button" id="tabContaUso" onclick="window.alternarAbaContaUsuario('uso')" style="padding:11px 14px; border:none; border-bottom:2px solid transparent; background:transparent; color:#64748b; font-weight:600; font-size:13px; cursor:pointer; display:inline-flex; align-items:center; gap:7px;">
+                    <i class="fas fa-chart-bar" style="font-size:12px;"></i> Meu Uso e Limites
+                </button>
+            </div>
+
+            <div style="padding:22px; overflow-y:auto; flex:1;">
+                <!-- ABA PERFIL -->
+                <div id="painelContaPerfil" style="display:flex; flex-direction:column; gap:20px;">
+                    <div style="display:flex; align-items:center; gap:18px; flex-wrap:wrap; padding:16px; border:1px solid #e2e8f0; border-radius:12px; background:#f8fafc;">
+                        <div id="contaAvatarPreview" style="width:74px; height:74px; border-radius:50%; background:#1e293b; color:#ffffff; font-size:24px; font-weight:700; display:flex; align-items:center; justify-content:center; overflow:hidden; flex-shrink:0; border:2px solid #ffffff; box-shadow:0 2px 8px rgba(15,23,42,0.12);">--</div>
+                        <div style="flex:1; min-width:200px;">
+                            <div style="font-size:13.5px; font-weight:600; color:#0f172a; margin-bottom:4px;">Foto de perfil</div>
+                            <div style="font-size:12px; color:#64748b; margin-bottom:10px;">JPG, PNG ou WEBP. Compactada automaticamente para 256x256 px para economia de memória.</div>
+                            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                                <input type="file" id="inputFotoPerfilUsuario" accept="image/jpeg,image/png,image/webp" hidden>
+                                <button type="button" onclick="document.getElementById('inputFotoPerfilUsuario').click()" style="padding:6px 12px; border-radius:8px; border:1px solid #cbd5e1; background:#ffffff; color:#0f172a; font-size:12px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
+                                    <i class="fas fa-camera" style="font-size:11px; color:#475569;"></i> Alterar foto
+                                </button>
+                                <button type="button" id="btnRemoverFotoPerfil" onclick="window.removerFotoPerfilUsuario()" style="display:none; padding:6px 12px; border-radius:8px; border:1px solid #fecaca; background:#fef2f2; color:#b91c1c; font-size:12px; font-weight:600; cursor:pointer;">
+                                    Remover
+                                </button>
+                                <span id="statusUploadFotoPerfil" style="font-size:11.5px; color:#64748b;"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="display:grid; grid-template-columns:1fr; gap:14px;">
+                        <div>
+                            <label style="display:flex; align-items:center; justify-content:space-between; font-size:12px; font-weight:600; color:#475569; margin-bottom:6px;">
+                                <span>Nome completo</span>
+                                <span style="font-size:11px; font-weight:500; color:#94a3b8;"><i class="fas fa-lock" style="margin-right:4px;"></i>Fixo</span>
+                            </label>
+                            <input type="text" id="contaNomeFixo" readonly disabled style="width:100%; box-sizing:border-box; padding:10px 12px; border-radius:8px; border:1px solid #e2e8f0; background:#f1f5f9; color:#334155; font-size:13.5px; font-weight:500; cursor:not-allowed;">
+                        </div>
+                        <div>
+                            <label style="display:flex; align-items:center; justify-content:space-between; font-size:12px; font-weight:600; color:#475569; margin-bottom:6px;">
+                                <span>E-mail cadastrado</span>
+                                <span style="font-size:11px; font-weight:500; color:#94a3b8;"><i class="fas fa-lock" style="margin-right:4px;"></i>Fixo</span>
+                            </label>
+                            <input type="email" id="contaEmailFixo" readonly disabled style="width:100%; box-sizing:border-box; padding:10px 12px; border-radius:8px; border:1px solid #e2e8f0; background:#f1f5f9; color:#334155; font-size:13.5px; font-weight:500; cursor:not-allowed;">
+                        </div>
+                    </div>
+
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:14px 16px; border:1px solid #e2e8f0; border-radius:10px; background:#ffffff;">
+                        <div>
+                            <div style="font-size:11.5px; font-weight:600; color:#64748b; text-transform:uppercase; letter-spacing:0.04em;">Assinatura atual</div>
+                            <div id="contaResumoPlanoAtual" style="font-size:14px; font-weight:700; color:#0f172a; margin-top:2px;">Plano Gratuito</div>
+                            <div id="contaResumoPlanoDetalhe" style="font-size:12px; color:#64748b; margin-top:2px;">Acesso aos recursos básicos da plataforma</div>
+                        </div>
+                        <button type="button" onclick="window.alternarAbaContaUsuario('plano')" style="padding:7px 13px; border-radius:8px; border:1px solid #cbd5e1; background:#ffffff; color:#0f172a; font-size:12.5px; font-weight:600; cursor:pointer;">
+                            Gerenciar plano
+                        </button>
+                    </div>
+                </div>
+
+                <!-- ABA PLANO E PAGAMENTO -->
+                <div id="painelContaPlano" style="display:none; flex-direction:column; gap:16px;">
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(145px, 1fr)); gap:10px;">
+                        <div class="card-pacote-mp" data-pacote="gratuito" style="padding:13px; border-radius:11px; border:1px solid #e2e8f0; background:#f8fafc; display:flex; flex-direction:column; justify-content:space-between;">
+                            <div>
+                                <div style="display:flex; align-items:center; justify-content:space-between; gap:4px;">
+                                    <span style="font-size:13px; font-weight:700; color:#0f172a;">Gratuito</span>
+                                    <span id="badgeCardGratuito" style="font-size:10px; font-weight:700; padding:2px 6px; border-radius:999px; background:#e2e8f0; color:#475569;">Atual</span>
+                                </div>
+                                <div style="font-size:16px; font-weight:700; color:#0f172a; margin:8px 0;">R$ 0,00</div>
+                                <ul style="margin:0; padding-left:14px; font-size:11.5px; color:#64748b; line-height:1.55;">
+                                    <li>Simulados gratuitos</li>
+                                    <li>0 MB em nuvem</li>
+                                    <li>0 resumos · 0h áudio</li>
+                                </ul>
+                            </div>
+                        </div>
+
+                        <button type="button" class="card-pacote-mp" data-pacote="essencial" onclick="window.selecionarPacotePlano('essencial')" style="text-align:left; padding:13px; border-radius:11px; border:1.5px solid #2563eb; background:#f8faff; cursor:pointer; display:flex; flex-direction:column; justify-content:space-between;">
+                            <div>
+                                <div style="display:flex; align-items:center; justify-content:space-between; gap:4px;">
+                                    <span style="font-size:13px; font-weight:700; color:#1e3a8a;">Essencial</span>
+                                    <span id="badgePacoteEssencial" style="font-size:10px; font-weight:700; padding:2px 6px; border-radius:999px; background:#dbeafe; color:#1d4ed8;">Selecionado</span>
+                                </div>
+                                <div style="font-size:16px; font-weight:700; color:#0f172a; margin:8px 0;">R$ 12,00 <span style="font-size:10.5px; font-weight:500; color:#64748b;">/pacote</span></div>
+                                <ul style="margin:0; padding-left:14px; font-size:11.5px; color:#334155; line-height:1.55;">
+                                    <li>12 resumos de 1h</li>
+                                    <li>6h de transcrição</li>
+                                    <li>250 MB em nuvem</li>
+                                    <li>40 ações inteligentes</li>
+                                </ul>
+                            </div>
+                        </button>
+
+                        <button type="button" class="card-pacote-mp" data-pacote="avancado" onclick="window.selecionarPacotePlano('avancado')" style="text-align:left; padding:13px; border-radius:11px; border:1px solid #e2e8f0; background:#ffffff; cursor:pointer; display:flex; flex-direction:column; justify-content:space-between;">
+                            <div>
+                                <div style="display:flex; align-items:center; justify-content:space-between; gap:4px;">
+                                    <span style="font-size:13px; font-weight:700; color:#0f172a;">Avançado</span>
+                                    <span id="badgePacoteAvancado" style="font-size:10px; font-weight:700; padding:2px 6px; border-radius:999px; background:#f1f5f9; color:#475569;">Popular</span>
+                                </div>
+                                <div style="font-size:16px; font-weight:700; color:#0f172a; margin:8px 0;">R$ 19,90 <span style="font-size:10.5px; font-weight:500; color:#64748b;">/pacote</span></div>
+                                <ul style="margin:0; padding-left:14px; font-size:11.5px; color:#334155; line-height:1.55;">
+                                    <li>25 resumos de 1h</li>
+                                    <li>15h de transcrição</li>
+                                    <li>500 MB em nuvem</li>
+                                    <li>90 ações inteligentes</li>
+                                </ul>
+                            </div>
+                        </button>
+
+                        <button type="button" class="card-pacote-mp" data-pacote="intensivo" onclick="window.selecionarPacotePlano('intensivo')" style="text-align:left; padding:13px; border-radius:11px; border:1px solid #e2e8f0; background:#ffffff; cursor:pointer; display:flex; flex-direction:column; justify-content:space-between;">
+                            <div>
+                                <div style="display:flex; align-items:center; justify-content:space-between; gap:4px;">
+                                    <span style="font-size:13px; font-weight:700; color:#0f172a;">Intensivo</span>
+                                    <span id="badgePacoteIntensivo" style="font-size:10px; font-weight:700; padding:2px 6px; border-radius:999px; background:#f1f5f9; color:#475569;">Máximo</span>
+                                </div>
+                                <div style="font-size:16px; font-weight:700; color:#0f172a; margin:8px 0;">R$ 34,90 <span style="font-size:10.5px; font-weight:500; color:#64748b;">/pacote</span></div>
+                                <ul style="margin:0; padding-left:14px; font-size:11.5px; color:#334155; line-height:1.55;">
+                                    <li>50 resumos de 1h</li>
+                                    <li>40h de transcrição</li>
+                                    <li>1 GB em nuvem</li>
+                                    <li>200 ações inteligentes</li>
+                                </ul>
+                            </div>
+                        </button>
+                    </div>
+
+                    <div style="padding:16px; border-radius:12px; border:1px solid #e2e8f0; background:#ffffff;">
+                        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px; flex-wrap:wrap;">
+                            <div style="font-size:13px; font-weight:700; color:#0f172a;">Forma de pagamento</div>
+                            <span style="font-size:11.5px; font-weight:600; color:#0284c7; background:#f0f9ff; border:1px solid #bae6fd; padding:3px 9px; border-radius:6px;">
+                                <i class="fas fa-shield-alt" style="margin-right:5px;"></i>Mercado Pago
+                            </span>
+                        </div>
+
+                        <div id="gridMetodosPagamentoMP" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:8px; margin-bottom:12px;">
+                            <button type="button" class="btn-metodo-mp" data-metodo="pix" onclick="window.selecionarMetodoMercadoPago('pix')" style="text-align:left; padding:10px 12px; border-radius:9px; border:1.5px solid #2563eb; background:#eff6ff; color:#0f172a; cursor:pointer;">
+                                <div style="font-size:12.5px; font-weight:700; display:flex; align-items:center; gap:6px;"><i class="fas fa-qrcode" style="color:#2563eb;"></i> PIX</div>
+                                <div style="font-size:11px; color:#64748b; margin-top:2px;">Aprovação imediata</div>
+                            </button>
+                            <button type="button" class="btn-metodo-mp" data-metodo="credito" onclick="window.selecionarMetodoMercadoPago('credito')" style="text-align:left; padding:10px 12px; border-radius:9px; border:1px solid #e2e8f0; background:#ffffff; color:#0f172a; cursor:pointer;">
+                                <div style="font-size:12.5px; font-weight:700; display:flex; align-items:center; gap:6px;"><i class="fas fa-credit-card" style="color:#475569;"></i> Crédito</div>
+                                <div style="font-size:11px; color:#64748b; margin-top:2px;">Renovação automática</div>
+                            </button>
+                            <button type="button" class="btn-metodo-mp" data-metodo="debito" onclick="window.selecionarMetodoMercadoPago('debito')" style="text-align:left; padding:10px 12px; border-radius:9px; border:1px solid #e2e8f0; background:#ffffff; color:#0f172a; cursor:pointer;">
+                                <div style="font-size:12.5px; font-weight:700; display:flex; align-items:center; gap:6px;"><i class="fas fa-money-check-alt" style="color:#475569;"></i> Débito</div>
+                                <div style="font-size:11px; color:#64748b; margin-top:2px;">Débito online</div>
+                            </button>
+                            <button type="button" class="btn-metodo-mp" data-metodo="boleto" onclick="window.selecionarMetodoMercadoPago('boleto')" style="text-align:left; padding:10px 12px; border-radius:9px; border:1px solid #e2e8f0; background:#ffffff; color:#0f172a; cursor:pointer;">
+                                <div style="font-size:12.5px; font-weight:700; display:flex; align-items:center; gap:6px;"><i class="fas fa-barcode" style="color:#475569;"></i> Boleto</div>
+                                <div style="font-size:11px; color:#64748b; margin-top:2px;">1 a 2 dias úteis</div>
+                            </button>
+                        </div>
+
+                        <label id="boxRenovacaoAutoMP" style="display:none; align-items:center; gap:9px; padding:10px 12px; border-radius:8px; background:#f8fafc; border:1px solid #e2e8f0; margin-bottom:12px; cursor:pointer; font-size:12.5px; color:#334155;">
+                            <input type="checkbox" id="chkRenovacaoAutoMP" checked style="width:15px; height:15px; accent-color:#2563eb; cursor:pointer;">
+                            <span>Ativar <strong>renovação automática</strong> no cartão de crédito ao término do pacote</span>
+                        </label>
+
+                        <div id="avisoCheckoutMercadoPago" style="display:none; padding:10px 12px; border-radius:8px; background:#f8fafc; border:1px solid #cbd5e1; color:#334155; font-size:12.5px; line-height:1.5; margin-bottom:12px;"></div>
+
+                        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+                            <div id="resumoPacoteSelecionadoMP" style="font-size:12px; color:#475569;">
+                                Selecionado: <strong>Pacote Essencial — R$ 12,00</strong>
+                            </div>
+                            <button type="button" id="btnAssinarPlanoMP" onclick="window.iniciarCheckoutMercadoPago()" style="padding:9px 18px; border-radius:8px; border:none; background:#0f172a; color:#ffffff; font-size:13px; font-weight:600; cursor:pointer;">
+                                Contratar Pacote
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ABA MEU USO E LIMITES -->
+                <div id="painelContaUso" style="display:none; flex-direction:column; gap:16px;">
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+                        <div>
+                            <div style="font-size:14px; font-weight:700; color:#0f172a;">Consumo e saldo do pacote</div>
+                            <div id="usoPacoteSubtitulo" style="font-size:12px; color:#64748b; margin-top:2px;">Acompanhe seu armazenamento e créditos restantes</div>
+                        </div>
+                        <button type="button" id="btnAtualizarUsoConta" onclick="window.carregarUsoELimitesUsuario(true)" style="padding:6px 12px; border-radius:8px; border:1px solid #cbd5e1; background:#ffffff; color:#0f172a; font-size:12px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
+                            <i class="fas fa-sync-alt" style="font-size:11px; color:#475569;"></i> Atualizar
+                        </button>
+                    </div>
+
+                    <div id="usoStatusCarregamento" style="display:none; padding:10px 12px; border-radius:8px; background:#f8fafc; border:1px solid #e2e8f0; color:#475569; font-size:12.5px;">
+                        Consultando uso atualizado...
+                    </div>
+
+                    <!-- Card 1: Armazenamento -->
+                    <div style="padding:16px; border-radius:12px; border:1px solid #e2e8f0; background:#ffffff;">
+                        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">
+                            <div style="font-size:13px; font-weight:600; color:#0f172a; display:flex; align-items:center; gap:8px;">
+                                <i class="fas fa-hdd" style="color:#475569; font-size:13px;"></i>
+                                <span>Armazenamento em nuvem</span>
+                            </div>
+                            <span id="usoMemoriaPercent" style="font-size:12px; font-weight:700; color:#0f172a;">0%</span>
+                        </div>
+                        <div style="width:100%; height:8px; border-radius:999px; background:#f1f5f9; overflow:hidden; margin-bottom:10px;">
+                            <div id="usoMemoriaBarra" style="width:0%; height:100%; border-radius:999px; background:#2563eb; transition:width 0.3s ease;"></div>
+                        </div>
+                        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; font-size:12px; color:#475569;">
+                            <span id="usoMemoriaResumo">0 MB utilizados de 0 MB</span>
+                            <span id="usoMemoriaDisponivel" style="font-weight:600; color:#0f172a;">0 MB disponíveis</span>
+                        </div>
+                    </div>
+
+                    <!-- Cards 2 e 3: Resumos de 1h e Transcrições de 1h do pacote -->
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px;">
+                        <div style="padding:16px; border-radius:12px; border:1px solid #e2e8f0; background:#ffffff;">
+                            <div style="font-size:12.5px; font-weight:600; color:#475569; display:flex; align-items:center; gap:7px; margin-bottom:10px;">
+                                <i class="fas fa-file-alt" style="color:#475569;"></i>
+                                <span>Resumos de 1h</span>
+                            </div>
+                            <div id="usoResumosRestantes" style="font-size:22px; font-weight:700; color:#0f172a; line-height:1.2;">--</div>
+                            <div id="usoResumosDetalhe" style="font-size:12px; color:#64748b; margin:4px 0 10px 0;">disponíveis no pacote</div>
+                            <div style="width:100%; height:6px; border-radius:999px; background:#f1f5f9; overflow:hidden;">
+                                <div id="usoResumosBarra" style="width:0%; height:100%; border-radius:999px; background:#0f172a; transition:width 0.3s ease;"></div>
+                            </div>
+                        </div>
+
+                        <div style="padding:16px; border-radius:12px; border:1px solid #e2e8f0; background:#ffffff;">
+                            <div style="font-size:12.5px; font-weight:600; color:#475569; display:flex; align-items:center; gap:7px; margin-bottom:10px;">
+                                <i class="fas fa-microphone" style="color:#475569;"></i>
+                                <span>Transcrições de 1h</span>
+                            </div>
+                            <div id="usoTranscricoesRestantes" style="font-size:22px; font-weight:700; color:#0f172a; line-height:1.2;">--</div>
+                            <div id="usoTranscricoesDetalhe" style="font-size:12px; color:#64748b; margin:4px 0 10px 0;">disponíveis no pacote</div>
+                            <div style="width:100%; height:6px; border-radius:999px; background:#f1f5f9; overflow:hidden;">
+                                <div id="usoTranscricoesBarra" style="width:0%; height:100%; border-radius:999px; background:#0f172a; transition:width 0.3s ease;"></div>
+                            </div>
+                        </div>
+
+                        <div style="padding:16px; border-radius:12px; border:1px solid #e2e8f0; background:#ffffff; grid-column:1 / -1;">
+                            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; flex-wrap:wrap;">
+                                <div style="font-size:12.5px; font-weight:600; color:#475569; display:flex; align-items:center; gap:7px;">
+                                    <i class="fas fa-sliders-h" style="color:#475569;"></i>
+                                    <span>Ações inteligentes (imagens, anatomia, auditoria e fusão)</span>
+                                </div>
+                                <span id="usoExtrasRestantes" style="font-size:14px; font-weight:700; color:#0f172a;">--</span>
+                            </div>
+                            <div id="usoExtrasDetalhe" style="font-size:12px; color:#64748b; margin-bottom:9px;">disponíveis no pacote</div>
+                            <div style="width:100%; height:6px; border-radius:999px; background:#f1f5f9; overflow:hidden;">
+                                <div id="usoExtrasBarra" style="width:0%; height:100%; border-radius:999px; background:#0f172a; transition:width 0.3s ease;"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; font-size:12px; color:#475569; padding:12px 14px; border-radius:10px; background:#f8fafc; border:1px solid #e2e8f0;">
+                        <span id="usoRodapeRenovacao">Os limites pertencem ao pacote contratado e podem ser renovados manualmente ou com renovação automática no cartão de crédito.</span>
+                        <button type="button" onclick="window.alternarAbaContaUsuario('plano')" style="padding:6px 12px; border-radius:8px; border:1px solid #cbd5e1; background:#ffffff; color:#0f172a; font-size:12px; font-weight:600; cursor:pointer; flex-shrink:0;">
+                            Renovar ou Trocar Pacote
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div id="statusFeedback">Processando...</div>
 
     <aside class="sidebar">
-        <div class="sidebar-header">
-            <div id="headerUserName" class="user-id-text">Carregando...</div>
-            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                <div id="headerUserIP" class="user-ip-text">...</div>
-                <span id="headerPlanBadge" style="display:none; font-size:10px; font-weight:700; padding:2px 7px; border-radius:20px; letter-spacing:0.02em;"></span>
+        <div class="sidebar-header" onclick="window.abrirModalContaUsuario && window.abrirModalContaUsuario('perfil')" title="Abrir Minha Conta e Plano" style="cursor:pointer; display:flex; align-items:center; gap:10px;">
+            <div id="sidebarUserAvatar" style="width:36px; height:36px; border-radius:50%; background:#1e293b; color:#ffffff; font-size:12px; font-weight:700; display:flex; align-items:center; justify-content:center; flex-shrink:0; overflow:hidden; border:1px solid #e2e8f0;">--</div>
+            <div style="min-width:0; flex:1;">
+                <div id="headerUserName" class="user-id-text" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Carregando...</div>
+                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                    <div id="headerUserIP" class="user-ip-text">...</div>
+                    <span id="headerPlanBadge" style="display:none; font-size:10px; font-weight:700; padding:2px 7px; border-radius:20px; letter-spacing:0.02em;"></span>
+                </div>
             </div>
         </div>
         
@@ -2146,7 +2421,7 @@
 
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
     import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
-    import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, addDoc, getDocs, query, orderBy, serverTimestamp, doc, updateDoc, getDoc, getDocFromServer, deleteDoc, where, limit } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+    import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, addDoc, getDocs, query, orderBy, serverTimestamp, doc, setDoc, updateDoc, getDoc, getDocFromServer, deleteDoc, where, limit } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
     import { getStorage, ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-storage.js";
     import { bancoAnatomia } from './banco_anatomia.js'; // <--- BANCO DE ANATOMIA
         // --- POPULAR O FILTRO DE REGIÕES ---
@@ -3202,27 +3477,45 @@
         if (!modal) {
             modal = document.createElement('div');
             modal.id = 'modalUpgradePremium';
-            modal.style.cssText = 'display:flex;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.65);z-index:99999;align-items:center;justify-content:center;';
+            modal.style.cssText = 'display:flex;position:fixed;inset:0;background:rgba(15,23,42,0.58);z-index:99999;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(2px);font-family:Inter,system-ui,sans-serif;';
             modal.innerHTML = `
-                <div style="background:white;border-radius:14px;max-width:360px;width:90%;text-align:center;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,0.25);">
-                    <div style="background:linear-gradient(135deg,#334155,#1e293b);color:white;padding:26px 24px;">
-                        <h3 style="margin:0;font-size:1.15rem;font-weight:600;letter-spacing:-0.01em;">Função Premium</h3>
+                <div style="background:#ffffff;border-radius:14px;max-width:420px;width:100%;overflow:hidden;border:1px solid #e2e8f0;box-shadow:0 24px 60px rgba(15,23,42,0.25);">
+                    <div style="padding:20px 24px;border-bottom:1px solid #e2e8f0;display:flex;align-items:center;justify-content:space-between;">
+                        <div style="display:flex;align-items:center;gap:10px;">
+                            <span style="width:32px;height:32px;border-radius:8px;background:#f1f5f9;color:#0f172a;display:inline-flex;align-items:center;justify-content:center;font-size:14px;">
+                                <i class="fas fa-lock"></i>
+                            </span>
+                            <div>
+                                <h3 style="margin:0;font-size:15.5px;font-weight:700;color:#0f172a;">Recurso exclusivo dos pacotes pagos</h3>
+                                <div style="font-size:11.5px;color:#64748b;margin-top:2px;">Acesso completo a partir de R$ 12,00</div>
+                            </div>
+                        </div>
+                        <button type="button" onclick="document.getElementById('modalUpgradePremium').style.display='none'" style="width:28px;height:28px;border-radius:6px;border:1px solid #e2e8f0;background:#ffffff;color:#64748b;cursor:pointer;">
+                            <i class="fas fa-times"></i>
+                        </button>
                     </div>
-                    <div style="padding:28px 24px;">
-                        <p style="color:#555;font-size:14px;line-height:1.6;margin-bottom:22px;">
-                            Esta função está disponível apenas no plano <strong>Premium</strong>.<br>
-                            Você está no plano <strong>Gratuito</strong> e tem acesso aos Simulados Gratuitos.
+                    <div style="padding:22px 24px;">
+                        <p style="color:#334155;font-size:13.5px;line-height:1.6;margin:0 0 14px 0;">
+                            Sua conta atual está no <strong>Plano Gratuito</strong>, com acesso aos Simulados Gratuitos.
                         </p>
-                        <button onclick="window.location.href='login.html'"
-                            style="width:100%;padding:13px;background:#334155;color:white;border:none;border-radius:8px;font-size:15px;font-weight:600;cursor:pointer;margin-bottom:10px;">
-                            Ver Planos Premium
-                        </button>
-                        <button onclick="document.getElementById('modalUpgradePremium').style.display='none'"
-                            style="background:none;border:none;color:#aaa;text-decoration:underline;cursor:pointer;font-size:13px;">
-                            Fechar
-                        </button>
+                        <p style="color:#475569;font-size:13px;line-height:1.6;margin:0 0 20px 0;">
+                            Contrate um pacote para liberar revisões espaçadas automáticas (D+1, D+7 e D+21), leitura estruturada de PDF e PPTX com imagens, simulados completos de 40 questões, Corretor Feynman, Auditoria Clínica e Preceptor completo.
+                        </p>
+                        <div style="display:flex;flex-direction:column;gap:8px;">
+                            <button type="button" onclick="document.getElementById('modalUpgradePremium').style.display='none'; if(window.abrirModalContaUsuario) window.abrirModalContaUsuario('plano');"
+                                style="width:100%;padding:11px 16px;background:#0f172a;color:#ffffff;border:none;border-radius:8px;font-size:13.5px;font-weight:600;cursor:pointer;">
+                                Ver Planos e Contratar
+                            </button>
+                            <button type="button" onclick="document.getElementById('modalUpgradePremium').style.display='none'"
+                                style="width:100%;padding:9px 16px;background:#ffffff;color:#475569;border:1px solid #e2e8f0;border-radius:8px;font-size:13px;font-weight:500;cursor:pointer;">
+                                Continuar no Plano Gratuito
+                            </button>
+                        </div>
                     </div>
                 </div>`;
+            modal.addEventListener('click', (ev) => {
+                if (ev.target === modal) modal.style.display = 'none';
+            });
             document.body.appendChild(modal);
         } else {
             modal.style.display = 'flex';
@@ -4772,6 +5065,16 @@
             const btnGratis = document.getElementById('navSimuladosGratuitos');
             if (btnGratis) btnGratis.click();
             carregarSimuladosGratuitos();
+        }
+        window._contaUsuarioDados = {
+            nome: user.displayName || "Estudante",
+            email: emailSeguro,
+            isPremium: isPremium,
+            assinatura: assinatura,
+            fotoUrl: ""
+        };
+        if (typeof window.carregarPerfilUsuarioConta === "function") {
+            window.carregarPerfilUsuarioConta();
         }
         if (typeof window.atualizarEstadoGemmaChat === "function") {
             window.atualizarEstadoGemmaChat();
@@ -9032,7 +9335,7 @@ REGRAS DE ATUAÇÃO EM VOZ:
 
         window.encerrarRoastMedSessao();
         const token = await getFirebaseToken();
-        const wsUrl = WORKER_URL.replace(/^http/, "ws") + "feynman-live?token=" + encodeURIComponent(token);
+        const wsUrl = WORKER_URL.replace(/^http/, "ws") + "roast-live?token=" + encodeURIComponent(token);
         const p = ROAST_PERSONAGENS[roastMedConfig.personagem] || ROAST_PERSONAGENS.examinador;
 
         return new Promise((resolve, reject) => {
@@ -9140,12 +9443,18 @@ REGRAS DE ATUAÇÃO EM VOZ:
 
     async function executarRoastMedTextoFallback(payload, textEl) {
         try {
-            const res = await callWorker({
-                action: "roast_med_comentario",
-                ...payload,
-                personagem: roastMedConfig.personagem,
-                nivel: roastMedConfig.nivel
-            }, "roast_med_comentario");
+            const token = await getFirebaseToken();
+            const r = await fetch(WORKER_URL + "roast-texto", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "x-firebase-token": token },
+                body: JSON.stringify({
+                    ...payload,
+                    personagem: roastMedConfig.personagem,
+                    nivel: roastMedConfig.nivel
+                })
+            });
+            const res = await r.json().catch(() => ({}));
+            if (!r.ok) throw new Error(res.error || "Erro");
             if (textEl) textEl.textContent = res?.comentario || "Sem comentários... mas estuda isso aí!";
         } catch (err) {
             if (textEl) textEl.textContent = "A banca engasgou agora (erro de conexão), mas olha o gabarito abaixo!";
@@ -9157,7 +9466,7 @@ REGRAS DE ATUAÇÃO EM VOZ:
         else roastStats.erros++;
         atualizarPlacarRoastUI();
 
-        if (!roastMedConfig.ativo || !isPremium) return;
+        if (!roastMedConfig.ativo) return;
 
         const p = ROAST_PERSONAGENS[roastMedConfig.personagem] || ROAST_PERSONAGENS.examinador;
         const oldBox = cardEl.querySelector('.roast-med-box');
@@ -9225,7 +9534,6 @@ Faça agora seu comentário falado no personagem!`;
     };
 
     window.executarJulgamentoSimuladoRoast = async () => {
-        if (!isPremium) { mostrarModalUpgrade(); return; }
         const respondidas = roastStats.acertos + roastStats.erros;
         if (respondidas === 0) return alert("Responda pelo menos 1 questão antes de pedir o Julgamento do Simulado!");
 
@@ -12197,57 +12505,50 @@ Faça agora seu comentário falado no personagem!`;
 
         const vip = usuarioEhVip();
         if (inputEl) {
-            inputEl.disabled = !vip;
+            inputEl.disabled = false;
             inputEl.placeholder = vip
                 ? "Digite sua dúvida médica..."
-                : "Recurso exclusivo do plano Premium...";
+                : "Pergunte sobre a plataforma, ferramentas ou planos...";
         }
-        if (btnSend) btnSend.disabled = !vip;
+        if (btnSend) btnSend.disabled = false;
         if (bannerEl) bannerEl.style.display = vip ? "none" : "flex";
     };
 
     const GEMMA_FAQ_PRONTAS = [
         {
             id: "para_que_serve",
-            pergunta: "🎯 Para que serve o site?",
-            resposta: `O **Planner de Medicina** foi criado para centralizar toda a sua rotina acadêmica e transformar a forma como você estuda para a faculdade e para a residência médica (ENAMED/USP).
-
-Em vez de espalhar resumos, PDFs, slides, simulados e revisões em vários aplicativos diferentes, ele organiza tudo em um só lugar com foco em **estudo ativo, revisão espaçada científica (D+1, D+7 e D+21)** e consolidação clínica.`
+            pergunta: "Para que serve a plataforma?",
+            resposta: `O **Planner de Medicina** centraliza sua rotina acadêmica com foco em estudo ativo, revisão espaçada científica (D+1, D+7 e D+21) e preparação consistente para as provas da faculdade e residência médica.`
         },
         {
             id: "o_que_faz",
-            pergunta: "⚡ Quais são as principais funções?",
-            resposta: `A plataforma reúne ferramentas pensadas especificamente para a rotina de Medicina:
+            pergunta: "Quais são as principais ferramentas?",
+            resposta: `Nos pacotes pagos, você desbloqueia:
 
-- **Cronograma Semanal Inteligente**: organiza seus estudos automaticamente em ciclos de revisão espaçada (**D+1, D+7 e D+21**).
-- **Biblioteca de Estudos & Leitura de PDF/PPTX**: armazena seus resumos, slides e apostilas em nuvem, com extração estruturada página a página / slide a slide e figuras clínicas comentadas.
-- **Simulados de 40 Questões (nível Residência/ENAMED)**: gera provas inéditas com casos clínicos, imagens e comentários em tempo real para fixação ativa.
-- **Corretor Feynman**: permite explicar o tema com suas próprias palavras (com modo de tópicos-guia) e receber correção detalhada com nota de 0 a 10.
-- **Auditoria Clínica & Fusão de Materiais**: compara seus resumos com PDFs/PPTX e literatura médica consagrada para apontar divergências de doses e condutas.
-- **Caderno de Erros, Desafio de Anatomia, Tutorias PBL e Prontuário de Desempenho**: tudo integrado para você acompanhar sua evolução semana a semana.`
+- **Cronograma com Revisão Espaçada Automática (D+1, D+7 e D+21)**
+- **Upload e leitura estruturada de PDF e PPTX** com extração de figuras clínicas comentadas
+- **Simulados de 40 questões nível residência** com imagens e comentários em tempo real
+- **Corretor Feynman** com modo de tópicos-guia e nota de 0 a 10
+- **Auditoria Clínica e Fusão de Materiais** comparando resumos, slides e literatura médica
+- **Preceptor Clínico completo**, Caderno de Erros, Desafio de Anatomia e Tutorias PBL`
         },
         {
             id: "e_gratis",
-            pergunta: "💚 O site é grátis? Por que existe ajuda de custos?",
-            resposta: `**Sim, o site é gratuito!** Você pode usar o cronograma, organizar sua biblioteca, criar e editar seus estudos e acompanhar sua rotina sem pagar nada.
+            pergunta: "O site é grátis? Quais são os valores dos pacotes?",
+            resposta: `Você pode criar sua conta gratuitamente e usar os **Simulados Gratuitos** sem pagar nada.
 
-Porém, **algumas funções mais pesadas de Inteligência Artificial e armazenamento em nuvem** geram custos reais de servidor e API a cada uso. Por isso existe uma **ajuda de custos bem baratinha** para liberar esses recursos avançados.
+Para liberar as ferramentas avançadas e o armazenamento em nuvem, existem pacotes bem acessíveis (sem fidelidade, com PIX, cartão de crédito com renovação automática opcional, débito ou boleto):
 
-Sendo 100% transparente: **eu não lucro absolutamente nada com este site.** Construir, programar e manter uma plataforma desse nível dá um trabalhão enorme, e a única intenção aqui é **ajudar os futuros colegas de profissão** a estudarem melhor. O valor simbólico existe apenas porque infelizmente eu não tenho condições de bancar sozinho os custos de servidor de uma turma inteira.`
-        },
-        {
-            id: "quem_fez",
-            pergunta: "🩺 Quem desenvolveu e qual é o objetivo do projeto?",
-            resposta: `Este projeto foi idealizado e programado do zero, de **estudante de Medicina para estudantes de Medicina**, fora do horário das aulas e dos plantões.
+- **Pacote Essencial (R$ 12,00):** 12 resumos de 1h, 250 MB em nuvem e 40 ações inteligentes
+- **Pacote Avançado (R$ 19,90):** 25 resumos de 1h, 500 MB em nuvem e 90 ações inteligentes
+- **Pacote Intensivo (R$ 34,90):** 50 resumos de 1h, 1 GB em nuvem e 200 ações inteligentes
 
-Dá muito trabalho manter tudo funcionando com estabilidade, segurança e qualidade técnica de plataforma profissional — mas o objetivo nunca foi comercial nem lucrativo. A ideia é compartilhar uma ferramenta que realmente faça diferença na formação dos **futuros colegas de profissão**, tornando o estudo mais leve, organizado e eficiente para todo mundo.`
+Os valores existem apenas para cobrir a infraestrutura em nuvem e manter o projeto evoluindo para os futuros colegas de profissão.`
         },
         {
             id: "como_apoiar",
-            pergunta: "🤝 Como funciona a ajuda de custos para liberar tudo?",
-            resposta: `É super simples e acessível: a contribuição cobre diretamente os custos de infraestrutura (servidores em nuvem, armazenamento de PDFs/imagens e chamadas de IA) para manter o site rápido e no ar para todos.
-
-Se quiser conhecer os detalhes ou liberar os recursos avançados de IA, clique no botão **"Apoiar / Liberar"** logo abaixo no chat!`
+            pergunta: "Como contratar um pacote agora?",
+            resposta: `Clique em **Ver Planos** logo abaixo ou abra **Minha Conta > Plano e Pagamento** no canto superior direito para escolher o pacote ideal e a forma de pagamento.`
         }
     ];
 
@@ -12356,11 +12657,6 @@ Se quiser conhecer os detalhes ou liberar os recursos avançados de IA, clique n
     }
 
     window.enviarMensagemGemma = async () => {
-        if (!usuarioEhVip()) {
-            window.mostrarModalUpgrade();
-            return;
-        }
-
         const inputEl = document.getElementById("gemmaChatInput");
         if (!inputEl) return;
         const texto = inputEl.value.trim();
@@ -12373,6 +12669,7 @@ Se quiser conhecer os detalhes ou liberar os recursos avançados de IA, clique n
         if (window._ultimoEnvioChatMs && (agoraChat - window._ultimoEnvioChatMs) < 1500) return;
         window._ultimoEnvioChatMs = agoraChat;
 
+        const ehVip = usuarioEhVip();
         gemmaEnviando = true;
         inputEl.value = "";
         adicionarBalaoGemma("user", texto);
@@ -12382,19 +12679,22 @@ Se quiser conhecer os detalhes ou liberar os recursos avançados de IA, clique n
         const loadingDiv = document.createElement("div");
         loadingDiv.id = loadingId;
         loadingDiv.className = "gemma-msg model";
-        loadingDiv.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Preceptor pensando...`;
+        loadingDiv.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Processando...`;
         chatMsgContainer.appendChild(loadingDiv);
         chatMsgContainer.scrollTop = chatMsgContainer.scrollHeight;
 
         try {
-            const dadosContexto = obterContextoAtivo();
             let mensagensPayload = [...gemmaChatHistorico, { role: "user", content: texto }];
+            const endpointChat = ehVip ? "chat-gemma" : "chat-faq-publico";
 
-            const sysPrompt = `Você é um preceptor acadêmico sênior focado em medicina. Seja direto, cirúrgico e técnico. IMPORTANTE: Se perguntarem sobre as funções da plataforma, fale apenas sobre organização de estudos, revisão espaçada, leitura de PDFs/slides, simulados, anatomia e tutoria — NUNCA mencione gravação ou transcrição de aulas em áudio. Aqui está o contexto do que o aluno está vendo na tela agora para te ajudar a responder dúvidas (ignore se a pergunta não for sobre isso):\n\n${dadosContexto}`;
-            mensagensPayload.unshift({ role: "system", content: sysPrompt });
+            if (ehVip) {
+                const dadosContexto = obterContextoAtivo();
+                const sysPrompt = `Você é um preceptor acadêmico sênior focado em medicina. Seja direto, cirúrgico e técnico. IMPORTANTE: Se perguntarem sobre as funções da plataforma, fale apenas sobre organização de estudos, revisão espaçada, leitura de PDFs/slides, simulados, anatomia e tutoria — NUNCA mencione gravação ou transcrição de aulas em áudio. Aqui está o contexto do que o aluno está vendo na tela agora para te ajudar a responder dúvidas (ignore se a pergunta não for sobre isso):\n\n${dadosContexto}`;
+                mensagensPayload.unshift({ role: "system", content: sysPrompt });
+            }
 
             const token = await getFirebaseToken();
-            const res = await fetch(WORKER_URL + "chat-gemma", {
+            const res = await fetch(WORKER_URL + endpointChat, {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
@@ -12990,6 +13290,538 @@ Se quiser conhecer os detalhes ou liberar os recursos avançados de IA, clique n
         } catch (e) {
             console.error("❌ [AUDIO PLAYBACK]", e);
         }
+    }
+
+    // =================================================================
+    // MINHA CONTA, PERFIL, ASSINATURA E METRICAS DE USO
+    // =================================================================
+    const CONFIG_PACOTES_PAGAMENTO = {
+        essencial: { nome: "Pacote Essencial", valor: "R$ 12,00", checkoutUrl: "" },
+        avancado: { nome: "Pacote Avançado", valor: "R$ 19,90", checkoutUrl: "" },
+        intensivo: { nome: "Pacote Intensivo", valor: "R$ 34,90", checkoutUrl: "" }
+    };
+
+    let pacoteSelecionadoMP = "essencial";
+    let metodoPagamentoMPSelecionado = "pix";
+
+    window.selecionarPacotePlano = (pacoteId) => {
+        if (!CONFIG_PACOTES_PAGAMENTO[pacoteId]) return;
+        pacoteSelecionadoMP = pacoteId;
+        document.querySelectorAll("button.card-pacote-mp").forEach(btn => {
+            const ativo = btn.dataset.pacote === pacoteSelecionadoMP;
+            btn.style.border = ativo ? "1.5px solid #2563eb" : "1px solid #e2e8f0";
+            btn.style.background = ativo ? "#f8faff" : "#ffffff";
+            const badge = btn.querySelector("span[id^='badgePacote']");
+            if (badge) {
+                badge.textContent = ativo ? "Selecionado" : (btn.dataset.pacote === "avancado" ? "Popular" : btn.dataset.pacote === "intensivo" ? "Máximo" : "Básico");
+                badge.style.background = ativo ? "#dbeafe" : "#f1f5f9";
+                badge.style.color = ativo ? "#1d4ed8" : "#475569";
+            }
+        });
+        const p = CONFIG_PACOTES_PAGAMENTO[pacoteSelecionadoMP];
+        const resEl = document.getElementById("resumoPacoteSelecionadoMP");
+        if (resEl) resEl.innerHTML = `Selecionado: <strong>${p.nome} — ${p.valor}</strong>`;
+        const aviso = document.getElementById("avisoCheckoutMercadoPago");
+        if (aviso) aviso.style.display = "none";
+    };
+
+    function gerarIniciaisNome(nome) {
+        const partes = String(nome || "").trim().split(/\s+/).filter(Boolean);
+        if (partes.length === 0) return "US";
+        if (partes.length === 1) return partes[0].slice(0, 2).toUpperCase();
+        return (partes[0][0] + partes[partes.length - 1][0]).toUpperCase();
+    }
+
+    function aplicarFotoEmElementoAvatar(el, fotoUrl, iniciais) {
+        if (!el) return;
+        if (fotoUrl) {
+            const imgExistente = el.querySelector("img[data-avatar-perfil='1']");
+            if (imgExistente && imgExistente.getAttribute("src") === fotoUrl) {
+                return; // Idempotente: não re-renderiza se já está aplicada
+            }
+            el.style.overflow = "hidden";
+            el.style.padding = "0";
+            el.innerHTML = `<img data-avatar-perfil="1" src="${fotoUrl.replace(/"/g, '&quot;')}" alt="Foto de perfil" style="width:100%;height:100%;object-fit:cover;display:block;border-radius:50%;">`;
+        } else {
+            if (!el.querySelector("img[data-avatar-perfil='1']") && (el.textContent || "").trim() === iniciais) {
+                return;
+            }
+            el.textContent = iniciais;
+        }
+    }
+
+    function localizarAvatarTopoPadrao() {
+        const nome = window._contaUsuarioDados?.nome || "";
+        const iniciais = gerarIniciaisNome(nome);
+        const candidatos = document.querySelectorAll("header div, header button, header span, nav div, [class*='avatar'], [id*='avatar']");
+        for (const el of candidatos) {
+            if (el.id === "sidebarUserAvatar" || el.id === "contaAvatarPreview") continue;
+            const rect = el.getBoundingClientRect();
+            if (rect.top > 90 || rect.width < 26 || rect.width > 54 || Math.abs(rect.width - rect.height) > 6) continue;
+            const txt = (el.textContent || "").trim().toUpperCase();
+            if (txt === iniciais || el.querySelector("img[data-avatar-perfil='1']")) {
+                return el;
+            }
+        }
+        return null;
+    }
+
+    function aplicarFotoNosAvatares(fotoUrl, nomeFallback) {
+        const iniciais = gerarIniciaisNome(nomeFallback);
+        aplicarFotoEmElementoAvatar(document.getElementById("sidebarUserAvatar"), fotoUrl, iniciais);
+        aplicarFotoEmElementoAvatar(document.getElementById("contaAvatarPreview"), fotoUrl, iniciais);
+        aplicarFotoEmElementoAvatar(localizarAvatarTopoPadrao(), fotoUrl, iniciais);
+
+        const btnRem = document.getElementById("btnRemoverFotoPerfil");
+        if (btnRem) btnRem.style.display = fotoUrl ? "inline-flex" : "none";
+    }
+
+    function injetarBotaoContaNoMenuTopo() {
+        const botoesSair = Array.from(document.querySelectorAll("button, a, div")).filter(el => {
+            if (el.children.length > 2) return false;
+            const t = (el.textContent || "").trim();
+            return t === "Sair do Sistema" && el.getBoundingClientRect().top < 180;
+        });
+
+        for (const btnSair of botoesSair) {
+            const menuPai = btnSair.parentElement;
+            if (!menuPai || menuPai.querySelector(".btn-minha-conta-topo-injetado")) continue;
+
+            const btnConta = document.createElement("button");
+            btnConta.type = "button";
+            btnConta.className = "btn-minha-conta-topo-injetado";
+            btnConta.style.cssText = "width:100%; text-align:left; padding:9px 14px; border:none; border-bottom:1px solid #f1f5f9; background:transparent; color:#0f172a; font-size:13px; font-weight:500; cursor:pointer; display:flex; align-items:center; gap:8px; font-family:inherit;";
+            btnConta.innerHTML = `<i class="fas fa-user-circle" style="color:#475569; font-size:14px;"></i><span>Minha Conta e Plano</span>`;
+            btnConta.onmouseenter = () => { btnConta.style.background = "#f8fafc"; };
+            btnConta.onmouseleave = () => { btnConta.style.background = "transparent"; };
+            btnConta.onclick = (ev) => {
+                ev.stopPropagation();
+                window.abrirModalContaUsuario("perfil");
+            };
+            menuPai.insertBefore(btnConta, btnSair);
+
+            const btnUso = document.createElement("button");
+            btnUso.type = "button";
+            btnUso.className = "btn-uso-limites-topo-injetado";
+            btnUso.style.cssText = "width:100%; text-align:left; padding:9px 14px; border:none; border-bottom:1px solid #f1f5f9; background:transparent; color:#0f172a; font-size:13px; font-weight:500; cursor:pointer; display:flex; align-items:center; gap:8px; font-family:inherit;";
+            btnUso.innerHTML = `<i class="fas fa-chart-bar" style="color:#475569; font-size:14px;"></i><span>Meu Uso e Limites</span>`;
+            btnUso.onmouseenter = () => { btnUso.style.background = "#f8fafc"; };
+            btnUso.onmouseleave = () => { btnUso.style.background = "transparent"; };
+            btnUso.onclick = (ev) => {
+                ev.stopPropagation();
+                window.abrirModalContaUsuario("uso");
+            };
+            menuPai.insertBefore(btnUso, btnSair);
+        }
+
+        if (window._contaUsuarioDados?.fotoUrl) {
+            aplicarFotoEmElementoAvatar(
+                localizarAvatarTopoPadrao(),
+                window._contaUsuarioDados.fotoUrl,
+                gerarIniciaisNome(window._contaUsuarioDados.nome)
+            );
+        }
+    }
+
+    // Sem MutationObserver global (evita qualquer risco de loop); injeta ao carregar e ao clicar no topo direito
+    setTimeout(injetarBotaoContaNoMenuTopo, 700);
+    setTimeout(injetarBotaoContaNoMenuTopo, 2000);
+    document.addEventListener("click", (ev) => {
+        if (ev.clientY <= 110) {
+            setTimeout(injetarBotaoContaNoMenuTopo, 40);
+        }
+    });
+
+    function compactarFotoPerfilBlob(file) {
+        return new Promise((resolve, reject) => {
+            const urlObj = URL.createObjectURL(file);
+            const img = new Image();
+            img.onload = () => {
+                URL.revokeObjectURL(urlObj);
+                const tamanho = 256;
+                const canvas = document.createElement("canvas");
+                canvas.width = tamanho;
+                canvas.height = tamanho;
+                const ctx = canvas.getContext("2d");
+
+                const lado = Math.min(img.naturalWidth, img.naturalHeight);
+                const sx = Math.floor((img.naturalWidth - lado) / 2);
+                const sy = Math.floor((img.naturalHeight - lado) / 2);
+                ctx.drawImage(img, sx, sy, lado, lado, 0, 0, tamanho, tamanho);
+
+                canvas.toBlob((blob) => {
+                    if (!blob) return reject(new Error("Falha ao compactar imagem."));
+                    resolve(blob);
+                }, "image/jpeg", 0.78);
+            };
+            img.onerror = () => {
+                URL.revokeObjectURL(urlObj);
+                reject(new Error("Imagem inválida ou corrompida."));
+            };
+            img.src = urlObj;
+        });
+    }
+
+    const inputFotoPerfil = document.getElementById("inputFotoPerfilUsuario");
+    if (inputFotoPerfil) {
+        inputFotoPerfil.onchange = async (ev) => {
+            const file = ev.target.files?.[0];
+            if (!file || !currentUID) return;
+            const statusEl = document.getElementById("statusUploadFotoPerfil");
+            if (statusEl) statusEl.textContent = "Compactando e enviando imagem...";
+            try {
+                const blobCompactado = await compactarFotoPerfilBlob(file);
+                const token = await auth.currentUser.getIdToken();
+                const formData = new FormData();
+                formData.append("file", blobCompactado, "profile.jpg");
+
+                const res = await fetch(WORKER_URL + "upload-avatar", {
+                    method: "POST",
+                    headers: { "x-firebase-token": token },
+                    body: formData
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.url) {
+                    throw new Error(data.error || `Erro HTTP ${res.status}`);
+                }
+
+                await setDoc(doc(db, "planners", currentUID, "perfil", "dados"), {
+                    fotoUrl: data.url,
+                    fotoDataUrl: "",
+                    atualizadoEm: serverTimestamp()
+                }, { merge: true });
+
+                if (window._contaUsuarioDados) window._contaUsuarioDados.fotoUrl = data.url;
+                aplicarFotoNosAvatares(data.url, window._contaUsuarioDados?.nome || "");
+                const kbAprox = Math.max(1, Math.round((data.bytes || blobCompactado.size) / 1024));
+                if (statusEl) statusEl.textContent = `Foto atualizada (${kbAprox} KB)`;
+            } catch (err) {
+                console.error("Erro ao salvar foto de perfil:", err);
+                if (statusEl) statusEl.textContent = "Erro: " + (err?.message || "não foi possível enviar.");
+            } finally {
+                ev.target.value = "";
+            }
+        };
+    }
+
+    window.removerFotoPerfilUsuario = async () => {
+        if (!currentUID) return;
+        const statusEl = document.getElementById("statusUploadFotoPerfil");
+        if (statusEl) statusEl.textContent = "Removendo foto...";
+        try {
+            const token = await auth.currentUser.getIdToken();
+            await fetch(WORKER_URL + "delete-avatar", {
+                method: "POST",
+                headers: { "x-firebase-token": token }
+            }).catch(() => {});
+
+            await setDoc(doc(db, "planners", currentUID, "perfil", "dados"), {
+                fotoUrl: "",
+                fotoDataUrl: "",
+                atualizadoEm: serverTimestamp()
+            }, { merge: true });
+
+            if (window._contaUsuarioDados) window._contaUsuarioDados.fotoUrl = "";
+            aplicarFotoNosAvatares("", window._contaUsuarioDados?.nome || "");
+            if (statusEl) statusEl.textContent = "Foto removida.";
+        } catch (err) {
+            console.error(err);
+            if (statusEl) statusEl.textContent = "Erro ao remover foto.";
+        }
+    };
+
+    window.carregarPerfilUsuarioConta = async () => {
+        if (!currentUID) return;
+        const dados = window._contaUsuarioDados || { nome: "Estudante", email: userEmail || "", isPremium, assinatura: {} };
+        aplicarFotoNosAvatares("", dados.nome);
+        try {
+            const snap = await getDoc(doc(db, "planners", currentUID, "perfil", "dados"));
+            if (snap.exists()) {
+                const d = snap.data();
+                const urlSalva = d.fotoUrl || d.fotoDataUrl || "";
+                if (urlSalva) {
+                    dados.fotoUrl = urlSalva;
+                    aplicarFotoNosAvatares(urlSalva, dados.nome);
+                }
+            }
+        } catch (_) {}
+        setTimeout(injetarBotaoContaNoMenuTopo, 500);
+    };
+
+    function formatarBytesLegivel(bytes) {
+        const b = Math.max(0, Number(bytes) || 0);
+        if (b >= 1024 * 1024 * 1024) return `${(b / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+        if (b >= 1024 * 1024) return `${(b / (1024 * 1024)).toFixed(1)} MB`;
+        if (b >= 1024) return `${Math.round(b / 1024)} KB`;
+        return `${b} B`;
+    }
+
+    window.carregarUsoELimitesUsuario = async (forcar = false) => {
+        const statusEl = document.getElementById("usoStatusCarregamento");
+        const btnAtualizar = document.getElementById("btnAtualizarUsoConta");
+        if (!auth.currentUser) return;
+
+        if (statusEl) {
+            statusEl.style.display = "block";
+            statusEl.textContent = "Consultando saldo atualizado...";
+        }
+        if (btnAtualizar) btnAtualizar.disabled = true;
+
+        try {
+            const token = await auth.currentUser.getIdToken();
+            const res = await fetch(WORKER_URL + "uso-usuario", {
+                method: "POST",
+                headers: { "x-firebase-token": token }
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.ok) {
+                throw new Error(data.error || "Não foi possível consultar o consumo agora.");
+            }
+
+            const ehAdmin = data.isAdmin === true;
+            const pac = data.pacote || { id: "gratuito", nome: "Plano Gratuito", ilimitado: false };
+            const ehGratuito = !ehAdmin && pac.id === "gratuito";
+
+            const subEl = document.getElementById("usoPacoteSubtitulo");
+            if (subEl) {
+                subEl.textContent = ehAdmin
+                    ? "Conta administrativa · acesso ilimitado em todos os recursos"
+                    : ehGratuito
+                    ? "Plano Gratuito · acesso exclusivo aos simulados gratuitos"
+                    : `${pac.nome} · ${pac.renovacaoAutomatica ? "Renovação automática ativa no cartão" : "Renovação manual por pacote"}`;
+            }
+
+            const usado = Number(data.armazenamento?.usadoBytes || 0);
+            const limite = data.armazenamento?.limiteBytes;
+            const elPct = document.getElementById("usoMemoriaPercent");
+            const elBar = document.getElementById("usoMemoriaBarra");
+            const elRes = document.getElementById("usoMemoriaResumo");
+            const elDisp = document.getElementById("usoMemoriaDisponivel");
+
+            if (ehAdmin || limite === null) {
+                if (elPct) elPct.textContent = "Ilimitado";
+                if (elBar) { elBar.style.width = "100%"; elBar.style.background = "#16a34a"; }
+                if (elRes) elRes.textContent = `${formatarBytesLegivel(usado)} utilizados em arquivos`;
+                if (elDisp) elDisp.textContent = "Espaço ilimitado";
+            } else if (ehGratuito || Number(limite) === 0) {
+                if (elPct) elPct.textContent = "0%";
+                if (elBar) { elBar.style.width = "0%"; elBar.style.background = "#94a3b8"; }
+                if (elRes) elRes.textContent = "0 MB utilizados de 0 MB";
+                if (elDisp) elDisp.textContent = "Disponível nos pacotes pagos";
+            } else {
+                const limNum = Math.max(1, Number(limite));
+                const disp = Math.max(0, limNum - usado);
+                const pctMem = Math.min(100, Math.round((usado / limNum) * 100));
+                if (elPct) elPct.textContent = `${pctMem}%`;
+                if (elBar) {
+                    elBar.style.width = `${Math.max(pctMem, usado > 0 ? 2 : 0)}%`;
+                    elBar.style.background = pctMem >= 85 ? "#dc2626" : pctMem >= 65 ? "#d97706" : "#2563eb";
+                }
+                if (elRes) elRes.textContent = `${formatarBytesLegivel(usado)} utilizados de ${formatarBytesLegivel(limNum)}`;
+                if (elDisp) elDisp.textContent = `${formatarBytesLegivel(disp)} disponíveis`;
+            }
+
+            const resObj = data.resumos1h || {};
+            const trObj = data.transcricoes1h || {};
+
+            const elResRest = document.getElementById("usoResumosRestantes");
+            const elResDet = document.getElementById("usoResumosDetalhe");
+            const elResBar = document.getElementById("usoResumosBarra");
+            if (ehAdmin || resObj.limitePacote === null) {
+                if (elResRest) elResRest.textContent = "Ilimitado";
+                if (elResDet) elResDet.textContent = `${resObj.usadosNoPacote || 0} resumo(s) realizado(s) · sem limite`;
+                if (elResBar) { elResBar.style.width = "100%"; elResBar.style.background = "#16a34a"; }
+            } else if (ehGratuito || Number(resObj.limitePacote) === 0) {
+                if (elResRest) elResRest.textContent = "0 disponíveis";
+                if (elResDet) elResDet.textContent = "Disponível a partir do Pacote Essencial";
+                if (elResBar) { elResBar.style.width = "0%"; elResBar.style.background = "#94a3b8"; }
+            } else {
+                const limR = Math.max(1, Number(resObj.limitePacote));
+                const restR = Math.max(0, Number(resObj.restantesNoPacote ?? limR));
+                const pctR = Math.min(100, Math.round(((limR - restR) / limR) * 100));
+                if (elResRest) elResRest.textContent = `${restR} de ${limR}`;
+                if (elResDet) elResDet.textContent = `restantes no pacote (${resObj.usadosNoPacote || 0} utilizado(s))`;
+                if (elResBar) {
+                    elResBar.style.width = `${pctR}%`;
+                    elResBar.style.background = pctR >= 85 ? "#dc2626" : "#0f172a";
+                }
+            }
+
+            const elTrRest = document.getElementById("usoTranscricoesRestantes");
+            const elTrDet = document.getElementById("usoTranscricoesDetalhe");
+            const elTrBar = document.getElementById("usoTranscricoesBarra");
+            if (ehAdmin || trObj.limitePacote === null) {
+                if (elTrRest) elTrRest.textContent = "Ilimitado";
+                if (elTrDet) elTrDet.textContent = `${trObj.usadasNoPacote || 0}h processada(s) · sem limite`;
+                if (elTrBar) { elTrBar.style.width = "100%"; elTrBar.style.background = "#16a34a"; }
+            } else if (ehGratuito || Number(trObj.limitePacote) === 0) {
+                if (elTrRest) elTrRest.textContent = "0h disponíveis";
+                if (elTrDet) elTrDet.textContent = "Disponível a partir do Pacote Essencial";
+                if (elTrBar) { elTrBar.style.width = "0%"; elTrBar.style.background = "#94a3b8"; }
+            } else {
+                const limT = Math.max(1, Number(trObj.limitePacote));
+                const restT = Math.max(0, Number(trObj.restantesNoPacote ?? limT));
+                const pctT = Math.min(100, Math.round(((limT - restT) / limT) * 100));
+                if (elTrRest) elTrRest.textContent = `${restT}h de ${limT}h`;
+                if (elTrDet) elTrDet.textContent = `restantes no pacote (${trObj.usadasNoPacote || 0}h utilizada(s))`;
+                if (elTrBar) {
+                    elTrBar.style.width = `${pctT}%`;
+                    elTrBar.style.background = pctT >= 85 ? "#dc2626" : "#0f172a";
+                }
+            }
+
+            const exObj = data.acoesExtras || {};
+            const elExRest = document.getElementById("usoExtrasRestantes");
+            const elExDet = document.getElementById("usoExtrasDetalhe");
+            const elExBar = document.getElementById("usoExtrasBarra");
+            if (ehAdmin || exObj.limitePacote === null) {
+                if (elExRest) elExRest.textContent = "Ilimitado";
+                if (elExDet) elExDet.textContent = `${exObj.usadasNoPacote || 0} ação(ões) realizada(s) · sem limite`;
+                if (elExBar) { elExBar.style.width = "100%"; elExBar.style.background = "#16a34a"; }
+            } else if (ehGratuito || Number(exObj.limitePacote) === 0) {
+                if (elExRest) elExRest.textContent = "0 disponíveis";
+                if (elExDet) elExDet.textContent = "Disponível a partir do Pacote Essencial";
+                if (elExBar) { elExBar.style.width = "0%"; elExBar.style.background = "#94a3b8"; }
+            } else {
+                const limE = Math.max(1, Number(exObj.limitePacote));
+                const restE = Math.max(0, Number(exObj.restantesNoPacote ?? limE));
+                const pctE = Math.min(100, Math.round(((limE - restE) / limE) * 100));
+                if (elExRest) elExRest.textContent = `${restE} de ${limE}`;
+                if (elExDet) elExDet.textContent = `restantes no pacote (${exObj.usadasNoPacote || 0} utilizada(s))`;
+                if (elExBar) {
+                    elExBar.style.width = `${pctE}%`;
+                    elExBar.style.background = pctE >= 85 ? "#dc2626" : "#0f172a";
+                }
+            }
+
+            if (statusEl) statusEl.style.display = "none";
+        } catch (err) {
+            if (statusEl) {
+                statusEl.style.display = "block";
+                statusEl.textContent = "Não foi possível carregar os dados de consumo no momento.";
+            }
+        } finally {
+            if (btnAtualizar) btnAtualizar.disabled = false;
+        }
+    };
+
+    window.alternarAbaContaUsuario = (aba) => {
+        const ativa = (aba === "plano" || aba === "uso") ? aba : "perfil";
+        const mapa = [
+            { id: "perfil", painel: "painelContaPerfil", tab: "tabContaPerfil" },
+            { id: "plano", painel: "painelContaPlano", tab: "tabContaPlano" },
+            { id: "uso", painel: "painelContaUso", tab: "tabContaUso" }
+        ];
+        mapa.forEach(({ id, painel, tab }) => {
+            const p = document.getElementById(painel);
+            const t = document.getElementById(tab);
+            const on = id === ativa;
+            if (p) p.style.display = on ? "flex" : "none";
+            if (t) {
+                t.style.borderBottomColor = on ? "#0f172a" : "transparent";
+                t.style.color = on ? "#0f172a" : "#64748b";
+            }
+        });
+        if (ativa === "uso") {
+            window.carregarUsoELimitesUsuario(false);
+        }
+    };
+
+    window.selecionarMetodoMercadoPago = (metodo) => {
+        metodoPagamentoMPSelecionado = metodo || "pix";
+        document.querySelectorAll(".btn-metodo-mp").forEach(btn => {
+            const ativo = btn.dataset.metodo === metodoPagamentoMPSelecionado;
+            btn.style.border = ativo ? "1.5px solid #2563eb" : "1px solid #e2e8f0";
+            btn.style.background = ativo ? "#eff6ff" : "#ffffff";
+            const ic = btn.querySelector("i");
+            if (ic) ic.style.color = ativo ? "#2563eb" : "#475569";
+        });
+        const boxRenov = document.getElementById("boxRenovacaoAutoMP");
+        if (boxRenov) boxRenov.style.display = metodoPagamentoMPSelecionado === "credito" ? "flex" : "none";
+        const aviso = document.getElementById("avisoCheckoutMercadoPago");
+        if (aviso) aviso.style.display = "none";
+    };
+
+    window.iniciarCheckoutMercadoPago = () => {
+        const nomesMetodos = {
+            pix: "PIX",
+            credito: "Cartão de Crédito",
+            debito: "Cartão de Débito",
+            boleto: "Boleto Bancário"
+        };
+        const pac = CONFIG_PACOTES_PAGAMENTO[pacoteSelecionadoMP] || CONFIG_PACOTES_PAGAMENTO.essencial;
+        const metodoNome = nomesMetodos[metodoPagamentoMPSelecionado] || "PIX";
+        const renovAuto = metodoPagamentoMPSelecionado === "credito" && document.getElementById("chkRenovacaoAutoMP")?.checked;
+
+        if (pac.checkoutUrl) {
+            window.open(pac.checkoutUrl, "_blank", "noopener,noreferrer");
+            return;
+        }
+
+        const aviso = document.getElementById("avisoCheckoutMercadoPago");
+        if (aviso) {
+            aviso.style.display = "block";
+            aviso.innerHTML = `<strong>Checkout Mercado Pago em preparação.</strong> Seleção atual: <strong>${pac.nome} (${pac.valor})</strong> via <strong>${metodoNome}</strong>${renovAuto ? " com renovação automática" : " (pacote avulso)"}. Em breve você poderá concluir o pagamento diretamente por aqui.`;
+        }
+    };
+
+    window.abrirModalContaUsuario = (abaInicial = "perfil") => {
+        const modal = document.getElementById("modalContaUsuario");
+        if (!modal) return;
+        const dados = window._contaUsuarioDados || {
+            nome: document.getElementById("headerUserName")?.textContent || "Estudante",
+            email: userEmail || "",
+            isPremium: isPremium,
+            assinatura: {},
+            fotoUrl: ""
+        };
+
+        const inpNome = document.getElementById("contaNomeFixo");
+        const inpEmail = document.getElementById("contaEmailFixo");
+        const resPlano = document.getElementById("contaResumoPlanoAtual");
+        const resDet = document.getElementById("contaResumoPlanoDetalhe");
+        const badgeGrat = document.getElementById("badgeCardGratuito");
+        const badgePrem = document.getElementById("badgeCardPremium");
+        const valorEl = document.getElementById("contaValorPlanoPago");
+        const btnAssinar = document.getElementById("btnAssinarPlanoMP");
+        const statusFoto = document.getElementById("statusUploadFotoPerfil");
+
+        if (inpNome) inpNome.value = dados.nome || "";
+        if (inpEmail) inpEmail.value = dados.email || "";
+        if (statusFoto) statusFoto.textContent = "";
+        
+
+        if (dados.isPremium) {
+            const vitalicio = dados.assinatura?.vitalicio === true;
+            const expStr = dados.assinatura?.expiracao ? new Date(dados.assinatura.expiracao).toLocaleDateString("pt-BR") : "";
+            if (resPlano) resPlano.textContent = vitalicio ? "Plano Apoiador — Vitalício" : "Plano Apoiador — Ativo";
+            if (resDet) resDet.textContent = vitalicio ? "Acesso completo liberado permanentemente." : (expStr ? `Acesso completo ativo até ${expStr}.` : "Acesso completo liberado.");
+            if (badgeGrat) { badgeGrat.textContent = "Básico"; badgeGrat.style.background = "#f1f5f9"; badgeGrat.style.color = "#64748b"; }
+            if (badgePrem) { badgePrem.textContent = "Ativo"; badgePrem.style.background = "#dcfce7"; badgePrem.style.color = "#15803d"; }
+            if (btnAssinar) btnAssinar.textContent = "Renovar / Alterar Pagamento";
+        } else {
+            if (resPlano) resPlano.textContent = "Plano Gratuito";
+            if (resDet) resDet.textContent = "Acesso aos recursos básicos. Assine o Plano Apoiador para liberar as ferramentas de IA.";
+            if (badgeGrat) { badgeGrat.textContent = "Atual"; badgeGrat.style.background = "#e2e8f0"; badgeGrat.style.color = "#0f172a"; }
+            if (badgePrem) { badgePrem.textContent = "Completo"; badgePrem.style.background = "#dbeafe"; badgePrem.style.color = "#1d4ed8"; }
+            if (btnAssinar) btnAssinar.textContent = "Assinar Plano Pago";
+        }
+
+        aplicarFotoNosAvatares(dados.fotoUrl || "", dados.nome || "");
+        window.alternarAbaContaUsuario(abaInicial);
+        modal.style.display = "flex";
+    };
+
+    window.fecharModalContaUsuario = () => {
+        const modal = document.getElementById("modalContaUsuario");
+        if (modal) modal.style.display = "none";
+    };
+
+    const modalContaOverlay = document.getElementById("modalContaUsuario");
+    if (modalContaOverlay) {
+        modalContaOverlay.addEventListener("click", (ev) => {
+            if (ev.target === modalContaOverlay) window.fecharModalContaUsuario();
+        });
     }
 
     </script>
