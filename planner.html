@@ -1442,24 +1442,30 @@
             <div class="gemma-chat-header-info">
                 <i class="fas fa-brain" style="font-size:18px;"></i>
                 <div>
-                    <div style="font-weight:700; font-size:14px;">Preceptor IA</div>
+                    <div style="font-weight:700; font-size:14px;">Preceptor IA &amp; Central de Ajuda</div>
                     <div id="gemmaContextBadge" class="gemma-chat-context-pill"></div>
                 </div>
             </div>
-            <button onclick="window.toggleGemmaChat()" style="background:rgba(255,255,255,0.18); border:none; color:white; width:28px; height:28px; border-radius:6px; cursor:pointer;">
-                <i class="fas fa-times"></i>
-            </button>
+            <div style="display:flex; align-items:center; gap:6px;">
+                <button type="button" onclick="window.mostrarPerguntasProntasGemma()" title="Ver perguntas rápidas sobre o site" style="background:rgba(255,255,255,0.18); border:none; color:white; padding:0 9px; height:28px; border-radius:6px; cursor:pointer; font-size:11.5px; font-weight:600;">
+                    ❓ Sobre o site
+                </button>
+                <button onclick="window.toggleGemmaChat()" style="background:rgba(255,255,255,0.18); border:none; color:white; width:28px; height:28px; border-radius:6px; cursor:pointer;">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
         </div>
 
         <div id="gemmaChatMessages">
             <div class="gemma-msg model">
-                Olá! Sou seu <strong>Preceptor IA</strong>. Abra qualquer estudo ou pergunte sua dúvida clínica abaixo!
+                Olá! Sou o assistente do <strong>Planner de Medicina</strong>. Escolha uma pergunta rápida abaixo para conhecer a plataforma ou envie sua dúvida clínica!
             </div>
+            <div id="gemmaFaqChipsContainer" style="display:flex; flex-direction:column; gap:6px; margin-top:4px;"></div>
         </div>
 
         <div id="gemmaFreemiumBanner">
-            <span>O Preceptor IA é exclusivo do plano Premium</span>
-            <button type="button" onclick="window.mostrarModalUpgrade()">Fazer Upgrade</button>
+            <span>Chat clínico livre exclusivo para apoiadores · Dúvidas acima liberadas para todos!</span>
+            <button type="button" onclick="window.mostrarModalUpgrade()">Apoiar / Liberar</button>
         </div>
 
         <div class="gemma-chat-input-area">
@@ -12200,6 +12206,85 @@ Faça agora seu comentário falado no personagem!`;
         if (bannerEl) bannerEl.style.display = vip ? "none" : "flex";
     };
 
+    const GEMMA_FAQ_PRONTAS = [
+        {
+            id: "para_que_serve",
+            pergunta: "🎯 Para que serve o site?",
+            resposta: `O **Planner de Medicina** foi criado para centralizar toda a sua rotina acadêmica e transformar a forma como você estuda para a faculdade e para a residência médica (ENAMED/USP).
+
+Em vez de espalhar resumos, PDFs, slides, simulados e revisões em vários aplicativos diferentes, ele organiza tudo em um só lugar com foco em **estudo ativo, revisão espaçada científica (D+1, D+7 e D+21)** e consolidação clínica.`
+        },
+        {
+            id: "o_que_faz",
+            pergunta: "⚡ Quais são as principais funções?",
+            resposta: `A plataforma reúne ferramentas pensadas especificamente para a rotina de Medicina:
+
+- **Cronograma Semanal Inteligente**: organiza seus estudos automaticamente em ciclos de revisão espaçada (**D+1, D+7 e D+21**).
+- **Biblioteca de Estudos & Leitura de PDF/PPTX**: armazena seus resumos, slides e apostilas em nuvem, com extração estruturada página a página / slide a slide e figuras clínicas comentadas.
+- **Simulados de 40 Questões (nível Residência/ENAMED)**: gera provas inéditas com casos clínicos, imagens e comentários em tempo real para fixação ativa.
+- **Corretor Feynman**: permite explicar o tema com suas próprias palavras (com modo de tópicos-guia) e receber correção detalhada com nota de 0 a 10.
+- **Auditoria Clínica & Fusão de Materiais**: compara seus resumos com PDFs/PPTX e literatura médica consagrada para apontar divergências de doses e condutas.
+- **Caderno de Erros, Desafio de Anatomia, Tutorias PBL e Prontuário de Desempenho**: tudo integrado para você acompanhar sua evolução semana a semana.`
+        },
+        {
+            id: "e_gratis",
+            pergunta: "💚 O site é grátis? Por que existe ajuda de custos?",
+            resposta: `**Sim, o site é gratuito!** Você pode usar o cronograma, organizar sua biblioteca, criar e editar seus estudos e acompanhar sua rotina sem pagar nada.
+
+Porém, **algumas funções mais pesadas de Inteligência Artificial e armazenamento em nuvem** geram custos reais de servidor e API a cada uso. Por isso existe uma **ajuda de custos bem baratinha** para liberar esses recursos avançados.
+
+Sendo 100% transparente: **eu não lucro absolutamente nada com este site.** Construir, programar e manter uma plataforma desse nível dá um trabalhão enorme, e a única intenção aqui é **ajudar os futuros colegas de profissão** a estudarem melhor. O valor simbólico existe apenas porque infelizmente eu não tenho condições de bancar sozinho os custos de servidor de uma turma inteira.`
+        },
+        {
+            id: "quem_fez",
+            pergunta: "🩺 Quem desenvolveu e qual é o objetivo do projeto?",
+            resposta: `Este projeto foi idealizado e programado do zero, de **estudante de Medicina para estudantes de Medicina**, fora do horário das aulas e dos plantões.
+
+Dá muito trabalho manter tudo funcionando com estabilidade, segurança e qualidade técnica de plataforma profissional — mas o objetivo nunca foi comercial nem lucrativo. A ideia é compartilhar uma ferramenta que realmente faça diferença na formação dos **futuros colegas de profissão**, tornando o estudo mais leve, organizado e eficiente para todo mundo.`
+        },
+        {
+            id: "como_apoiar",
+            pergunta: "🤝 Como funciona a ajuda de custos para liberar tudo?",
+            resposta: `É super simples e acessível: a contribuição cobre diretamente os custos de infraestrutura (servidores em nuvem, armazenamento de PDFs/imagens e chamadas de IA) para manter o site rápido e no ar para todos.
+
+Se quiser conhecer os detalhes ou liberar os recursos avançados de IA, clique no botão **"Apoiar / Liberar"** logo abaixo no chat!`
+        }
+    ];
+
+    function renderizarChipsFaqGemma(alvoContainer) {
+        if (!alvoContainer) return;
+        alvoContainer.innerHTML = "";
+        GEMMA_FAQ_PRONTAS.forEach((item) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.textContent = item.pergunta;
+            btn.style.cssText = "text-align:left; padding:8px 11px; border-radius:9px; border:1px solid #dbeafe; background:#f8fafc; color:#1e3a8a; font-size:12.5px; font-weight:600; cursor:pointer; transition:all 0.15s ease; line-height:1.35;";
+            btn.onmouseenter = () => { btn.style.background = "#eff6ff"; btn.style.borderColor = "#93c5fd"; };
+            btn.onmouseleave = () => { btn.style.background = "#f8fafc"; btn.style.borderColor = "#dbeafe"; };
+            btn.onclick = () => window.responderFaqProntaGemma(item.id);
+            alvoContainer.appendChild(btn);
+        });
+    }
+
+    window.responderFaqProntaGemma = (faqId) => {
+        const item = GEMMA_FAQ_PRONTAS.find(f => f.id === faqId);
+        if (!item) return;
+        adicionarBalaoGemma("user", item.pergunta);
+        setTimeout(() => {
+            adicionarBalaoGemma("model", item.resposta);
+        }, 160);
+    };
+
+    window.mostrarPerguntasProntasGemma = () => {
+        const container = document.getElementById("gemmaChatMessages");
+        if (!container) return;
+        const bloco = document.createElement("div");
+        bloco.style.cssText = "display:flex; flex-direction:column; gap:6px; margin-top:6px;";
+        renderizarChipsFaqGemma(bloco);
+        container.appendChild(bloco);
+        container.scrollTop = container.scrollHeight;
+    };
+
     window.toggleGemmaChat = () => {
         const panel = document.getElementById("gemmaChatPanel");
         if (!panel) return;
@@ -12207,6 +12292,10 @@ Faça agora seu comentário falado no personagem!`;
         panel.style.display = abrindo ? "flex" : "none";
 
         if (abrindo) {
+            const faqBox = document.getElementById("gemmaFaqChipsContainer");
+            if (faqBox && faqBox.children.length === 0) {
+                renderizarChipsFaqGemma(faqBox);
+            }
             window.atualizarEstadoGemmaChat();
             atualizarBadgeContextoGemma();
             const inputEl = document.getElementById("gemmaChatInput");
@@ -12301,7 +12390,7 @@ Faça agora seu comentário falado no personagem!`;
             const dadosContexto = obterContextoAtivo();
             let mensagensPayload = [...gemmaChatHistorico, { role: "user", content: texto }];
 
-            const sysPrompt = `Você é um preceptor acadêmico sênior focado em medicina. Seja direto, cirúrgico e técnico. Aqui está o contexto do que o aluno está vendo na tela agora para te ajudar a responder dúvidas (ignore se a pergunta não for sobre isso):\n\n${dadosContexto}`;
+            const sysPrompt = `Você é um preceptor acadêmico sênior focado em medicina. Seja direto, cirúrgico e técnico. IMPORTANTE: Se perguntarem sobre as funções da plataforma, fale apenas sobre organização de estudos, revisão espaçada, leitura de PDFs/slides, simulados, anatomia e tutoria — NUNCA mencione gravação ou transcrição de aulas em áudio. Aqui está o contexto do que o aluno está vendo na tela agora para te ajudar a responder dúvidas (ignore se a pergunta não for sobre isso):\n\n${dadosContexto}`;
             mensagensPayload.unshift({ role: "system", content: sysPrompt });
 
             const token = await getFirebaseToken();
