@@ -1550,39 +1550,68 @@
                     </div>
                 </div>
 
-                <!-- ABA PLANO E PAGAMENTO (MERCADO PAGO) -->
-                <div id="painelContaPlano" style="display:none; flex-direction:column; gap:18px;">
-                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px;">
-                        <div style="padding:16px; border-radius:12px; border:1px solid #e2e8f0; background:#ffffff; display:flex; flex-direction:column; justify-content:space-between;">
+                <!-- ABA PLANO E PAGAMENTO -->
+                <div id="painelContaPlano" style="display:none; flex-direction:column; gap:16px;">
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(145px, 1fr)); gap:10px;">
+                        <div class="card-pacote-mp" data-pacote="gratuito" style="padding:13px; border-radius:11px; border:1px solid #e2e8f0; background:#f8fafc; display:flex; flex-direction:column; justify-content:space-between;">
                             <div>
-                                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
-                                    <span style="font-size:14px; font-weight:700; color:#0f172a;">Plano Gratuito</span>
-                                    <span id="badgeCardGratuito" style="font-size:10.5px; font-weight:700; padding:2px 8px; border-radius:999px; background:#f1f5f9; color:#475569;">Atual</span>
+                                <div style="display:flex; align-items:center; justify-content:space-between; gap:4px;">
+                                    <span style="font-size:13px; font-weight:700; color:#0f172a;">Gratuito</span>
+                                    <span id="badgeCardGratuito" style="font-size:10px; font-weight:700; padding:2px 6px; border-radius:999px; background:#e2e8f0; color:#475569;">Atual</span>
                                 </div>
-                                <div style="font-size:20px; font-weight:700; color:#0f172a; margin:10px 0 12px 0;">R$ 0,00 <span style="font-size:12px; font-weight:500; color:#64748b;">/mês</span></div>
-                                <ul style="margin:0; padding-left:16px; font-size:12.5px; color:#475569; line-height:1.7;">
-                                    <li>Simulados gratuitos da plataforma</li>
-                                    <li>Central de ajuda integrada</li>
-                                    <li>Conta pessoal sincronizada</li>
+                                <div style="font-size:16px; font-weight:700; color:#0f172a; margin:8px 0;">R$ 0,00</div>
+                                <ul style="margin:0; padding-left:14px; font-size:11.5px; color:#64748b; line-height:1.55;">
+                                    <li>Simulados gratuitos</li>
+                                    <li>0 MB em nuvem</li>
+                                    <li>0 resumos · 0h áudio</li>
                                 </ul>
                             </div>
                         </div>
 
-                        <div style="padding:16px; border-radius:12px; border:1.5px solid #2563eb; background:#f8faff; display:flex; flex-direction:column; justify-content:space-between;">
+                        <button type="button" class="card-pacote-mp" data-pacote="essencial" onclick="window.selecionarPacotePlano('essencial')" style="text-align:left; padding:13px; border-radius:11px; border:1.5px solid #2563eb; background:#f8faff; cursor:pointer; display:flex; flex-direction:column; justify-content:space-between;">
                             <div>
-                                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
-                                    <span style="font-size:14px; font-weight:700; color:#1e3a8a;">Plano Apoiador</span>
-                                    <span id="badgeCardPremium" style="font-size:10.5px; font-weight:700; padding:2px 8px; border-radius:999px; background:#dbeafe; color:#1d4ed8;">Completo</span>
+                                <div style="display:flex; align-items:center; justify-content:space-between; gap:4px;">
+                                    <span style="font-size:13px; font-weight:700; color:#1e3a8a;">Essencial</span>
+                                    <span id="badgePacoteEssencial" style="font-size:10px; font-weight:700; padding:2px 6px; border-radius:999px; background:#dbeafe; color:#1d4ed8;">Selecionado</span>
                                 </div>
-                                <div id="contaValorPlanoPago" style="font-size:18px; font-weight:700; color:#0f172a; margin:10px 0 12px 0;">Valor em definição</div>
-                                <ul style="margin:0; padding-left:16px; font-size:12.5px; color:#334155; line-height:1.7;">
-                                    <li>Revisões espaçadas D+1, D+7 e D+21 com IA</li>
-                                    <li>Upload de aulas (PDF e PPTX) com imagens</li>
-                                    <li>Simulados de 40 questões + Auditoria Clínica</li>
-                                    <li>Corretor Feynman e Preceptor IA ilimitados</li>
+                                <div style="font-size:16px; font-weight:700; color:#0f172a; margin:8px 0;">R$ 12,00 <span style="font-size:10.5px; font-weight:500; color:#64748b;">/pacote</span></div>
+                                <ul style="margin:0; padding-left:14px; font-size:11.5px; color:#334155; line-height:1.55;">
+                                    <li>12 resumos de 1h</li>
+                                    <li>6h de transcrição</li>
+                                    <li>250 MB em nuvem</li>
                                 </ul>
                             </div>
-                        </div>
+                        </button>
+
+                        <button type="button" class="card-pacote-mp" data-pacote="avancado" onclick="window.selecionarPacotePlano('avancado')" style="text-align:left; padding:13px; border-radius:11px; border:1px solid #e2e8f0; background:#ffffff; cursor:pointer; display:flex; flex-direction:column; justify-content:space-between;">
+                            <div>
+                                <div style="display:flex; align-items:center; justify-content:space-between; gap:4px;">
+                                    <span style="font-size:13px; font-weight:700; color:#0f172a;">Avançado</span>
+                                    <span id="badgePacoteAvancado" style="font-size:10px; font-weight:700; padding:2px 6px; border-radius:999px; background:#f1f5f9; color:#475569;">Popular</span>
+                                </div>
+                                <div style="font-size:16px; font-weight:700; color:#0f172a; margin:8px 0;">R$ 19,90 <span style="font-size:10.5px; font-weight:500; color:#64748b;">/pacote</span></div>
+                                <ul style="margin:0; padding-left:14px; font-size:11.5px; color:#334155; line-height:1.55;">
+                                    <li>25 resumos de 1h</li>
+                                    <li>15h de transcrição</li>
+                                    <li>500 MB em nuvem</li>
+                                </ul>
+                            </div>
+                        </button>
+
+                        <button type="button" class="card-pacote-mp" data-pacote="intensivo" onclick="window.selecionarPacotePlano('intensivo')" style="text-align:left; padding:13px; border-radius:11px; border:1px solid #e2e8f0; background:#ffffff; cursor:pointer; display:flex; flex-direction:column; justify-content:space-between;">
+                            <div>
+                                <div style="display:flex; align-items:center; justify-content:space-between; gap:4px;">
+                                    <span style="font-size:13px; font-weight:700; color:#0f172a;">Intensivo</span>
+                                    <span id="badgePacoteIntensivo" style="font-size:10px; font-weight:700; padding:2px 6px; border-radius:999px; background:#f1f5f9; color:#475569;">Máximo</span>
+                                </div>
+                                <div style="font-size:16px; font-weight:700; color:#0f172a; margin:8px 0;">R$ 34,90 <span style="font-size:10.5px; font-weight:500; color:#64748b;">/pacote</span></div>
+                                <ul style="margin:0; padding-left:14px; font-size:11.5px; color:#334155; line-height:1.55;">
+                                    <li>50 resumos de 1h</li>
+                                    <li>40h de transcrição</li>
+                                    <li>1 GB em nuvem</li>
+                                </ul>
+                            </div>
+                        </button>
                     </div>
 
                     <div style="padding:16px; border-radius:12px; border:1px solid #e2e8f0; background:#ffffff;">
@@ -1593,14 +1622,14 @@
                             </span>
                         </div>
 
-                        <div id="gridMetodosPagamentoMP" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(135px, 1fr)); gap:8px; margin-bottom:14px;">
+                        <div id="gridMetodosPagamentoMP" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:8px; margin-bottom:12px;">
                             <button type="button" class="btn-metodo-mp" data-metodo="pix" onclick="window.selecionarMetodoMercadoPago('pix')" style="text-align:left; padding:10px 12px; border-radius:9px; border:1.5px solid #2563eb; background:#eff6ff; color:#0f172a; cursor:pointer;">
                                 <div style="font-size:12.5px; font-weight:700; display:flex; align-items:center; gap:6px;"><i class="fas fa-qrcode" style="color:#2563eb;"></i> PIX</div>
                                 <div style="font-size:11px; color:#64748b; margin-top:2px;">Aprovação imediata</div>
                             </button>
                             <button type="button" class="btn-metodo-mp" data-metodo="credito" onclick="window.selecionarMetodoMercadoPago('credito')" style="text-align:left; padding:10px 12px; border-radius:9px; border:1px solid #e2e8f0; background:#ffffff; color:#0f172a; cursor:pointer;">
                                 <div style="font-size:12.5px; font-weight:700; display:flex; align-items:center; gap:6px;"><i class="fas fa-credit-card" style="color:#475569;"></i> Crédito</div>
-                                <div style="font-size:11px; color:#64748b; margin-top:2px;">Liberação na hora</div>
+                                <div style="font-size:11px; color:#64748b; margin-top:2px;">Renovação automática</div>
                             </button>
                             <button type="button" class="btn-metodo-mp" data-metodo="debito" onclick="window.selecionarMetodoMercadoPago('debito')" style="text-align:left; padding:10px 12px; border-radius:9px; border:1px solid #e2e8f0; background:#ffffff; color:#0f172a; cursor:pointer;">
                                 <div style="font-size:12.5px; font-weight:700; display:flex; align-items:center; gap:6px;"><i class="fas fa-money-check-alt" style="color:#475569;"></i> Débito</div>
@@ -1612,14 +1641,19 @@
                             </button>
                         </div>
 
+                        <label id="boxRenovacaoAutoMP" style="display:none; align-items:center; gap:9px; padding:10px 12px; border-radius:8px; background:#f8fafc; border:1px solid #e2e8f0; margin-bottom:12px; cursor:pointer; font-size:12.5px; color:#334155;">
+                            <input type="checkbox" id="chkRenovacaoAutoMP" checked style="width:15px; height:15px; accent-color:#2563eb; cursor:pointer;">
+                            <span>Ativar <strong>renovação automática</strong> no cartão de crédito ao término do pacote</span>
+                        </label>
+
                         <div id="avisoCheckoutMercadoPago" style="display:none; padding:10px 12px; border-radius:8px; background:#f8fafc; border:1px solid #cbd5e1; color:#334155; font-size:12.5px; line-height:1.5; margin-bottom:12px;"></div>
 
                         <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
-                            <div style="font-size:11.5px; color:#64748b;">
-                                Ajuda de custos sem fins lucrativos para manutenção de servidores e IA.
+                            <div id="resumoPacoteSelecionadoMP" style="font-size:12px; color:#475569;">
+                                Selecionado: <strong>Pacote Essencial — R$ 12,00</strong>
                             </div>
                             <button type="button" id="btnAssinarPlanoMP" onclick="window.iniciarCheckoutMercadoPago()" style="padding:9px 18px; border-radius:8px; border:none; background:#0f172a; color:#ffffff; font-size:13px; font-weight:600; cursor:pointer;">
-                                Assinar Plano Pago
+                                Contratar Pacote
                             </button>
                         </div>
                     </div>
@@ -1629,8 +1663,8 @@
                 <div id="painelContaUso" style="display:none; flex-direction:column; gap:16px;">
                     <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
                         <div>
-                            <div style="font-size:14px; font-weight:700; color:#0f172a;">Consumo e disponibilidade da conta</div>
-                            <div style="font-size:12px; color:#64748b; margin-top:2px;">Acompanhe seu armazenamento e suas cotas diárias de processamento</div>
+                            <div style="font-size:14px; font-weight:700; color:#0f172a;">Consumo e saldo do pacote</div>
+                            <div id="usoPacoteSubtitulo" style="font-size:12px; color:#64748b; margin-top:2px;">Acompanhe seu armazenamento e créditos restantes</div>
                         </div>
                         <button type="button" id="btnAtualizarUsoConta" onclick="window.carregarUsoELimitesUsuario(true)" style="padding:6px 12px; border-radius:8px; border:1px solid #cbd5e1; background:#ffffff; color:#0f172a; font-size:12px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
                             <i class="fas fa-sync-alt" style="font-size:11px; color:#475569;"></i> Atualizar
@@ -1641,7 +1675,7 @@
                         Consultando uso atualizado...
                     </div>
 
-                    <!-- Card 1: Memória / Armazenamento -->
+                    <!-- Card 1: Armazenamento -->
                     <div style="padding:16px; border-radius:12px; border:1px solid #e2e8f0; background:#ffffff;">
                         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">
                             <div style="font-size:13px; font-weight:600; color:#0f172a; display:flex; align-items:center; gap:8px;">
@@ -1654,12 +1688,12 @@
                             <div id="usoMemoriaBarra" style="width:0%; height:100%; border-radius:999px; background:#2563eb; transition:width 0.3s ease;"></div>
                         </div>
                         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; font-size:12px; color:#475569;">
-                            <span id="usoMemoriaResumo">0 MB utilizados de 500 MB</span>
-                            <span id="usoMemoriaDisponivel" style="font-weight:600; color:#0f172a;">500 MB disponíveis</span>
+                            <span id="usoMemoriaResumo">0 MB utilizados de 0 MB</span>
+                            <span id="usoMemoriaDisponivel" style="font-weight:600; color:#0f172a;">0 MB disponíveis</span>
                         </div>
                     </div>
 
-                    <!-- Cards 2 e 3: Resumos de 1h e Transcrições de 1h -->
+                    <!-- Cards 2 e 3: Resumos de 1h e Transcrições de 1h do pacote -->
                     <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px;">
                         <div style="padding:16px; border-radius:12px; border:1px solid #e2e8f0; background:#ffffff;">
                             <div style="font-size:12.5px; font-weight:600; color:#475569; display:flex; align-items:center; gap:7px; margin-bottom:10px;">
@@ -1667,7 +1701,7 @@
                                 <span>Resumos de 1h</span>
                             </div>
                             <div id="usoResumosRestantes" style="font-size:22px; font-weight:700; color:#0f172a; line-height:1.2;">--</div>
-                            <div id="usoResumosDetalhe" style="font-size:12px; color:#64748b; margin:4px 0 10px 0;">disponíveis hoje</div>
+                            <div id="usoResumosDetalhe" style="font-size:12px; color:#64748b; margin:4px 0 10px 0;">disponíveis no pacote</div>
                             <div style="width:100%; height:6px; border-radius:999px; background:#f1f5f9; overflow:hidden;">
                                 <div id="usoResumosBarra" style="width:0%; height:100%; border-radius:999px; background:#0f172a; transition:width 0.3s ease;"></div>
                             </div>
@@ -1679,15 +1713,18 @@
                                 <span>Transcrições de 1h</span>
                             </div>
                             <div id="usoTranscricoesRestantes" style="font-size:22px; font-weight:700; color:#0f172a; line-height:1.2;">--</div>
-                            <div id="usoTranscricoesDetalhe" style="font-size:12px; color:#64748b; margin:4px 0 10px 0;">disponíveis hoje</div>
+                            <div id="usoTranscricoesDetalhe" style="font-size:12px; color:#64748b; margin:4px 0 10px 0;">disponíveis no pacote</div>
                             <div style="width:100%; height:6px; border-radius:999px; background:#f1f5f9; overflow:hidden;">
                                 <div id="usoTranscricoesBarra" style="width:0%; height:100%; border-radius:999px; background:#0f172a; transition:width 0.3s ease;"></div>
                             </div>
                         </div>
                     </div>
 
-                    <div style="font-size:11.5px; color:#64748b; padding:10px 12px; border-radius:8px; background:#f8fafc; border:1px solid #e2e8f0; line-height:1.5;">
-                        As cotas diárias de processamento são renovadas automaticamente a cada 24 horas. Excluir arquivos antigos libera espaço imediatamente no seu armazenamento.
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; font-size:12px; color:#475569; padding:12px 14px; border-radius:10px; background:#f8fafc; border:1px solid #e2e8f0;">
+                        <span id="usoRodapeRenovacao">Os limites pertencem ao pacote contratado e podem ser renovados manualmente ou com renovação automática no cartão de crédito.</span>
+                        <button type="button" onclick="window.alternarAbaContaUsuario('plano')" style="padding:6px 12px; border-radius:8px; border:1px solid #cbd5e1; background:#ffffff; color:#0f172a; font-size:12px; font-weight:600; cursor:pointer; flex-shrink:0;">
+                            Renovar ou Trocar Pacote
+                        </button>
                     </div>
                 </div>
             </div>
@@ -13231,12 +13268,35 @@ Se quiser conhecer os detalhes ou liberar os recursos avançados de IA, clique n
     // =================================================================
     // MINHA CONTA, PERFIL, ASSINATURA E METRICAS DE USO
     // =================================================================
-    const CONFIG_PLANO_MERCADO_PAGO = {
-        valorExibicao: "Valor em definição", // Ex: "R$ 14,90 /mês" quando definir
-        checkoutUrl: "" // Cole aqui seu link do Mercado Pago Checkout Pro no futuro
+    const CONFIG_PACOTES_PAGAMENTO = {
+        essencial: { nome: "Pacote Essencial", valor: "R$ 12,00", checkoutUrl: "" },
+        avancado: { nome: "Pacote Avançado", valor: "R$ 19,90", checkoutUrl: "" },
+        intensivo: { nome: "Pacote Intensivo", valor: "R$ 34,90", checkoutUrl: "" }
     };
 
+    let pacoteSelecionadoMP = "essencial";
     let metodoPagamentoMPSelecionado = "pix";
+
+    window.selecionarPacotePlano = (pacoteId) => {
+        if (!CONFIG_PACOTES_PAGAMENTO[pacoteId]) return;
+        pacoteSelecionadoMP = pacoteId;
+        document.querySelectorAll("button.card-pacote-mp").forEach(btn => {
+            const ativo = btn.dataset.pacote === pacoteSelecionadoMP;
+            btn.style.border = ativo ? "1.5px solid #2563eb" : "1px solid #e2e8f0";
+            btn.style.background = ativo ? "#f8faff" : "#ffffff";
+            const badge = btn.querySelector("span[id^='badgePacote']");
+            if (badge) {
+                badge.textContent = ativo ? "Selecionado" : (btn.dataset.pacote === "avancado" ? "Popular" : btn.dataset.pacote === "intensivo" ? "Máximo" : "Básico");
+                badge.style.background = ativo ? "#dbeafe" : "#f1f5f9";
+                badge.style.color = ativo ? "#1d4ed8" : "#475569";
+            }
+        });
+        const p = CONFIG_PACOTES_PAGAMENTO[pacoteSelecionadoMP];
+        const resEl = document.getElementById("resumoPacoteSelecionadoMP");
+        if (resEl) resEl.innerHTML = `Selecionado: <strong>${p.nome} — ${p.valor}</strong>`;
+        const aviso = document.getElementById("avisoCheckoutMercadoPago");
+        if (aviso) aviso.style.display = "none";
+    };
 
     function gerarIniciaisNome(nome) {
         const partes = String(nome || "").trim().split(/\s+/).filter(Boolean);
@@ -13476,7 +13536,7 @@ Se quiser conhecer os detalhes ou liberar os recursos avançados de IA, clique n
 
         if (statusEl) {
             statusEl.style.display = "block";
-            statusEl.textContent = "Consultando uso atualizado...";
+            statusEl.textContent = "Consultando saldo atualizado...";
         }
         if (btnAtualizar) btnAtualizar.disabled = true;
 
@@ -13491,40 +13551,69 @@ Se quiser conhecer os detalhes ou liberar os recursos avançados de IA, clique n
                 throw new Error(data.error || "Não foi possível consultar o consumo agora.");
             }
 
-            const usado = Number(data.armazenamento?.usadoBytes || 0);
-            const limite = Math.max(1, Number(data.armazenamento?.limiteBytes || 500 * 1024 * 1024));
-            const disponivel = Math.max(0, limite - usado);
-            const pctMem = Math.min(100, Math.round((usado / limite) * 100));
+            const ehAdmin = data.isAdmin === true;
+            const pac = data.pacote || { id: "gratuito", nome: "Plano Gratuito", ilimitado: false };
+            const ehGratuito = !ehAdmin && pac.id === "gratuito";
 
+            const subEl = document.getElementById("usoPacoteSubtitulo");
+            if (subEl) {
+                subEl.textContent = ehAdmin
+                    ? "Conta administrativa · acesso ilimitado em todos os recursos"
+                    : ehGratuito
+                    ? "Plano Gratuito · acesso exclusivo aos simulados gratuitos"
+                    : `${pac.nome} · ${pac.renovacaoAutomatica ? "Renovação automática ativa no cartão" : "Renovação manual por pacote"}`;
+            }
+
+            const usado = Number(data.armazenamento?.usadoBytes || 0);
+            const limite = data.armazenamento?.limiteBytes;
             const elPct = document.getElementById("usoMemoriaPercent");
             const elBar = document.getElementById("usoMemoriaBarra");
             const elRes = document.getElementById("usoMemoriaResumo");
             const elDisp = document.getElementById("usoMemoriaDisponivel");
-            if (elPct) elPct.textContent = `${pctMem}%`;
-            if (elBar) {
-                elBar.style.width = `${Math.max(pctMem, usado > 0 ? 2 : 0)}%`;
-                elBar.style.background = pctMem >= 85 ? "#dc2626" : pctMem >= 65 ? "#d97706" : "#2563eb";
-            }
-            if (elRes) elRes.textContent = `${formatarBytesLegivel(usado)} utilizados de ${formatarBytesLegivel(limite)}`;
-            if (elDisp) elDisp.textContent = `${formatarBytesLegivel(disponivel)} disponíveis`;
 
-            const ehAdmin = data.isAdmin === true;
+            if (ehAdmin || limite === null) {
+                if (elPct) elPct.textContent = "Ilimitado";
+                if (elBar) { elBar.style.width = "100%"; elBar.style.background = "#16a34a"; }
+                if (elRes) elRes.textContent = `${formatarBytesLegivel(usado)} utilizados em arquivos`;
+                if (elDisp) elDisp.textContent = "Espaço ilimitado";
+            } else if (ehGratuito || Number(limite) === 0) {
+                if (elPct) elPct.textContent = "0%";
+                if (elBar) { elBar.style.width = "0%"; elBar.style.background = "#94a3b8"; }
+                if (elRes) elRes.textContent = "0 MB utilizados de 0 MB";
+                if (elDisp) elDisp.textContent = "Disponível nos pacotes pagos";
+            } else {
+                const limNum = Math.max(1, Number(limite));
+                const disp = Math.max(0, limNum - usado);
+                const pctMem = Math.min(100, Math.round((usado / limNum) * 100));
+                if (elPct) elPct.textContent = `${pctMem}%`;
+                if (elBar) {
+                    elBar.style.width = `${Math.max(pctMem, usado > 0 ? 2 : 0)}%`;
+                    elBar.style.background = pctMem >= 85 ? "#dc2626" : pctMem >= 65 ? "#d97706" : "#2563eb";
+                }
+                if (elRes) elRes.textContent = `${formatarBytesLegivel(usado)} utilizados de ${formatarBytesLegivel(limNum)}`;
+                if (elDisp) elDisp.textContent = `${formatarBytesLegivel(disp)} disponíveis`;
+            }
+
             const resObj = data.resumos1h || {};
             const trObj = data.transcricoes1h || {};
 
             const elResRest = document.getElementById("usoResumosRestantes");
             const elResDet = document.getElementById("usoResumosDetalhe");
             const elResBar = document.getElementById("usoResumosBarra");
-            if (ehAdmin || resObj.limiteDiario === null) {
+            if (ehAdmin || resObj.limitePacote === null) {
                 if (elResRest) elResRest.textContent = "Ilimitado";
-                if (elResDet) elResDet.textContent = `${resObj.usadosHoje || 0} realizado(s) hoje · conta sem limite diário`;
+                if (elResDet) elResDet.textContent = `${resObj.usadosNoPacote || 0} resumo(s) realizado(s) · sem limite`;
                 if (elResBar) { elResBar.style.width = "100%"; elResBar.style.background = "#16a34a"; }
+            } else if (ehGratuito || Number(resObj.limitePacote) === 0) {
+                if (elResRest) elResRest.textContent = "0 disponíveis";
+                if (elResDet) elResDet.textContent = "Disponível a partir do Pacote Essencial";
+                if (elResBar) { elResBar.style.width = "0%"; elResBar.style.background = "#94a3b8"; }
             } else {
-                const limR = Math.max(1, Number(resObj.limiteDiario || 15));
-                const restR = Math.max(0, Number(resObj.restantesHoje ?? limR));
+                const limR = Math.max(1, Number(resObj.limitePacote));
+                const restR = Math.max(0, Number(resObj.restantesNoPacote ?? limR));
                 const pctR = Math.min(100, Math.round(((limR - restR) / limR) * 100));
                 if (elResRest) elResRest.textContent = `${restR} de ${limR}`;
-                if (elResDet) elResDet.textContent = `restantes hoje (${resObj.usadosHoje || 0} utilizado(s))`;
+                if (elResDet) elResDet.textContent = `restantes no pacote (${resObj.usadosNoPacote || 0} utilizado(s))`;
                 if (elResBar) {
                     elResBar.style.width = `${pctR}%`;
                     elResBar.style.background = pctR >= 85 ? "#dc2626" : "#0f172a";
@@ -13534,16 +13623,20 @@ Se quiser conhecer os detalhes ou liberar os recursos avançados de IA, clique n
             const elTrRest = document.getElementById("usoTranscricoesRestantes");
             const elTrDet = document.getElementById("usoTranscricoesDetalhe");
             const elTrBar = document.getElementById("usoTranscricoesBarra");
-            if (ehAdmin || trObj.limiteDiario === null) {
+            if (ehAdmin || trObj.limitePacote === null) {
                 if (elTrRest) elTrRest.textContent = "Ilimitado";
-                if (elTrDet) elTrDet.textContent = `${trObj.usadasHoje || 0}h processada(s) hoje · conta sem limite diário`;
+                if (elTrDet) elTrDet.textContent = `${trObj.usadasNoPacote || 0}h processada(s) · sem limite`;
                 if (elTrBar) { elTrBar.style.width = "100%"; elTrBar.style.background = "#16a34a"; }
+            } else if (ehGratuito || Number(trObj.limitePacote) === 0) {
+                if (elTrRest) elTrRest.textContent = "0h disponíveis";
+                if (elTrDet) elTrDet.textContent = "Disponível a partir do Pacote Essencial";
+                if (elTrBar) { elTrBar.style.width = "0%"; elTrBar.style.background = "#94a3b8"; }
             } else {
-                const limT = Math.max(1, Number(trObj.limiteDiario || 6));
-                const restT = Math.max(0, Number(trObj.restantesHoje ?? limT));
+                const limT = Math.max(1, Number(trObj.limitePacote));
+                const restT = Math.max(0, Number(trObj.restantesNoPacote ?? limT));
                 const pctT = Math.min(100, Math.round(((limT - restT) / limT) * 100));
-                if (elTrRest) elTrRest.textContent = `${restT} de ${limT}`;
-                if (elTrDet) elTrDet.textContent = `restantes hoje (${trObj.usadasHoje || 0}h utilizada(s))`;
+                if (elTrRest) elTrRest.textContent = `${restT}h de ${limT}h`;
+                if (elTrDet) elTrDet.textContent = `restantes no pacote (${trObj.usadasNoPacote || 0}h utilizada(s))`;
                 if (elTrBar) {
                     elTrBar.style.width = `${pctT}%`;
                     elTrBar.style.background = pctT >= 85 ? "#dc2626" : "#0f172a";
@@ -13592,6 +13685,8 @@ Se quiser conhecer os detalhes ou liberar os recursos avançados de IA, clique n
             const ic = btn.querySelector("i");
             if (ic) ic.style.color = ativo ? "#2563eb" : "#475569";
         });
+        const boxRenov = document.getElementById("boxRenovacaoAutoMP");
+        if (boxRenov) boxRenov.style.display = metodoPagamentoMPSelecionado === "credito" ? "flex" : "none";
         const aviso = document.getElementById("avisoCheckoutMercadoPago");
         if (aviso) aviso.style.display = "none";
     };
@@ -13603,17 +13698,19 @@ Se quiser conhecer os detalhes ou liberar os recursos avançados de IA, clique n
             debito: "Cartão de Débito",
             boleto: "Boleto Bancário"
         };
+        const pac = CONFIG_PACOTES_PAGAMENTO[pacoteSelecionadoMP] || CONFIG_PACOTES_PAGAMENTO.essencial;
         const metodoNome = nomesMetodos[metodoPagamentoMPSelecionado] || "PIX";
+        const renovAuto = metodoPagamentoMPSelecionado === "credito" && document.getElementById("chkRenovacaoAutoMP")?.checked;
 
-        if (CONFIG_PLANO_MERCADO_PAGO.checkoutUrl) {
-            window.open(CONFIG_PLANO_MERCADO_PAGO.checkoutUrl, "_blank", "noopener,noreferrer");
+        if (pac.checkoutUrl) {
+            window.open(pac.checkoutUrl, "_blank", "noopener,noreferrer");
             return;
         }
 
         const aviso = document.getElementById("avisoCheckoutMercadoPago");
         if (aviso) {
             aviso.style.display = "block";
-            aviso.innerHTML = `<strong>Integração Mercado Pago em preparação.</strong> A opção selecionada (<strong>${metodoNome}</strong>) será liberada assim que os valores forem definidos. O pagamento será processado diretamente pelo ambiente seguro do Mercado Pago.`;
+            aviso.innerHTML = `<strong>Checkout Mercado Pago em preparação.</strong> Seleção atual: <strong>${pac.nome} (${pac.valor})</strong> via <strong>${metodoNome}</strong>${renovAuto ? " com renovação automática" : " (pacote avulso)"}. Em breve você poderá concluir o pagamento diretamente por aqui.`;
         }
     };
 
@@ -13641,7 +13738,7 @@ Se quiser conhecer os detalhes ou liberar os recursos avançados de IA, clique n
         if (inpNome) inpNome.value = dados.nome || "";
         if (inpEmail) inpEmail.value = dados.email || "";
         if (statusFoto) statusFoto.textContent = "";
-        if (valorEl) valorEl.textContent = CONFIG_PLANO_MERCADO_PAGO.valorExibicao;
+        
 
         if (dados.isPremium) {
             const vitalicio = dados.assinatura?.vitalicio === true;
