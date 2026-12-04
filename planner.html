@@ -1748,6 +1748,87 @@
         </div>
     </div>
 
+    <div id="modalImportarProvaPDF" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.58); z-index:4400; align-items:center; justify-content:center; padding:16px; backdrop-filter:blur(2px); font-family:'Inter',system-ui,sans-serif;">
+        <div style="background:#ffffff; color:#0f172a; width:100%; max-width:580px; max-height:90vh; border-radius:14px; border:1px solid #e2e8f0; box-shadow:0 24px 60px rgba(15,23,42,0.24); display:flex; flex-direction:column; overflow:hidden;">
+            <div style="display:flex; align-items:center; justify-content:space-between; padding:18px 22px; border-bottom:1px solid #e2e8f0;">
+                <div>
+                    <h3 style="margin:0; font-size:16px; font-weight:700; color:#0f172a;">Importar Prova de PDF</h3>
+                    <div style="font-size:12px; color:#64748b; margin-top:2px;">Extrai questões, imagens, gabarito e comentários sem limite de questões</div>
+                </div>
+                <button type="button" id="btnFecharModalImportProva" onclick="window.fecharModalImportarProvaPDF()" style="width:32px; height:32px; border-radius:8px; border:1px solid #e2e8f0; background:#ffffff; color:#475569; cursor:pointer; display:flex; align-items:center; justify-content:center;">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+
+            <div style="padding:20px 22px; overflow-y:auto; flex:1; display:flex; flex-direction:column; gap:16px;">
+                <div>
+                    <label style="display:block; font-size:12px; font-weight:600; color:#475569; margin-bottom:6px;">Título do simulado</label>
+                    <input type="text" id="inpTituloProvaImport" placeholder="Ex: Teste de Progresso 2026 - Prova Completa" style="width:100%; box-sizing:border-box; padding:10px 12px; border-radius:8px; border:1px solid #cbd5e1; font-size:13.5px; color:#0f172a;">
+                </div>
+
+                <div>
+                    <label style="display:block; font-size:12px; font-weight:600; color:#475569; margin-bottom:6px;">Organização dos arquivos</label>
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                        <button type="button" id="btnModoProvaSeparado" onclick="window.alternarModoImportProva('separado')" style="text-align:left; padding:11px 13px; border-radius:9px; border:1.5px solid #2563eb; background:#eff6ff; color:#0f172a; cursor:pointer;">
+                            <div style="font-size:12.5px; font-weight:700;"><i class="fas fa-copy" style="color:#2563eb; margin-right:6px;"></i>Arquivos separados</div>
+                            <div style="font-size:11px; color:#64748b; margin-top:3px;">Questões, gabarito e comentários em PDFs diferentes</div>
+                        </button>
+                        <button type="button" id="btnModoProvaUnico" onclick="window.alternarModoImportProva('unico')" style="text-align:left; padding:11px 13px; border-radius:9px; border:1px solid #e2e8f0; background:#ffffff; color:#0f172a; cursor:pointer;">
+                            <div style="font-size:12.5px; font-weight:700;"><i class="fas fa-file-pdf" style="color:#475569; margin-right:6px;"></i>PDF único</div>
+                            <div style="font-size:11px; color:#64748b; margin-top:3px;">Tudo (questões, gabarito e comentários) no mesmo PDF</div>
+                        </button>
+                    </div>
+                </div>
+
+                <div id="boxImportProvaSeparado" style="display:flex; flex-direction:column; gap:12px;">
+                    <div style="padding:12px 14px; border-radius:10px; border:1px solid #e2e8f0; background:#f8fafc;">
+                        <label style="display:block; font-size:12px; font-weight:700; color:#0f172a; margin-bottom:6px;">1. Caderno de Questões (obrigatório)</label>
+                        <input type="file" id="inpProvaPdfQuestoes" accept="application/pdf,.pdf" style="width:100%; font-size:12.5px; color:#334155;">
+                    </div>
+                    <div style="padding:12px 14px; border-radius:10px; border:1px solid #e2e8f0; background:#f8fafc;">
+                        <label style="display:block; font-size:12px; font-weight:700; color:#0f172a; margin-bottom:6px;">2. Gabarito Oficial (obrigatório)</label>
+                        <input type="file" id="inpProvaPdfGabarito" accept="application/pdf,.pdf" style="width:100%; font-size:12.5px; color:#334155;">
+                    </div>
+                    <div style="padding:12px 14px; border-radius:10px; border:1px dashed #cbd5e1; background:#ffffff;">
+                        <label style="display:block; font-size:12px; font-weight:600; color:#475569; margin-bottom:6px;">3. Comentários / Resolução (opcional, se estiver em 3º PDF)</label>
+                        <input type="file" id="inpProvaPdfComentarios" accept="application/pdf,.pdf" style="width:100%; font-size:12.5px; color:#334155;">
+                    </div>
+                </div>
+
+                <div id="boxImportProvaUnico" style="display:none; flex-direction:column; gap:12px;">
+                    <div style="padding:14px; border-radius:10px; border:1px solid #e2e8f0; background:#f8fafc;">
+                        <label style="display:block; font-size:12px; font-weight:700; color:#0f172a; margin-bottom:6px;">Arquivo PDF completo (Questões + Gabarito / Comentários)</label>
+                        <input type="file" id="inpProvaPdfUnico" accept="application/pdf,.pdf" style="width:100%; font-size:12.5px; color:#334155;">
+                    </div>
+                </div>
+
+                <label style="display:flex; align-items:center; gap:9px; font-size:12.5px; color:#334155; cursor:pointer;">
+                    <input type="checkbox" id="chkExtrairImagensProva" checked style="width:15px; height:15px; accent-color:#0f172a; cursor:pointer;">
+                    <span>Extrair e vincular imagens das questões (ECG, radiografias, gráficos e tabelas)</span>
+                </label>
+
+                <div id="boxProgressoImportProva" style="display:none; padding:12px 14px; border-radius:10px; border:1px solid #e2e8f0; background:#f8fafc;">
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; font-size:12.5px; font-weight:600; color:#0f172a;">
+                        <span id="statusImportProva">Preparando arquivos...</span>
+                        <span id="pctImportProva">0%</span>
+                    </div>
+                    <div style="width:100%; height:7px; border-radius:999px; background:#e2e8f0; overflow:hidden;">
+                        <div id="barraProgressoImportProva" style="width:0%; height:100%; border-radius:999px; background:#2563eb; transition:width 0.25s ease;"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div style="display:flex; align-items:center; justify-content:flex-end; gap:10px; padding:14px 22px; border-top:1px solid #e2e8f0; background:#f8fafc;">
+                <button type="button" id="btnCancelarImportProva" onclick="window.fecharModalImportarProvaPDF()" style="padding:8px 14px; border-radius:8px; border:1px solid #cbd5e1; background:#ffffff; color:#475569; font-size:13px; font-weight:500; cursor:pointer;">
+                    Cancelar
+                </button>
+                <button type="button" id="btnExecutarImportProva" onclick="window.processarImportacaoProvaPDF()" style="padding:9px 18px; border-radius:8px; border:none; background:#0f172a; color:#ffffff; font-size:13px; font-weight:600; cursor:pointer;">
+                    Criar Simulado Interativo
+                </button>
+            </div>
+        </div>
+    </div>
+
     <div id="statusFeedback">Processando...</div>
 
     <aside class="sidebar">
@@ -2115,9 +2196,14 @@
             <section id="secQuizzes" class="hidden" style="height: 100%; display: flex; flex-direction: column; overflow-y: auto;">
                 <div class="header-actions">
                     <h1 class="page-title">Meus Simulados</h1>
-                    <button class="btn-action btn-primary" onclick="window.abrirConfiguradorProva()">
-                        <i class="fas fa-cogs"></i> Montar Simulado R1
-                    </button>
+                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                        <button class="btn-action" onclick="window.abrirModalImportarProvaPDF()" style="background:#0f172a; color:#ffffff; border:none; font-weight:600;">
+                            <i class="fas fa-file-import"></i> Importar Prova (PDF)
+                        </button>
+                        <button class="btn-action btn-primary" onclick="window.abrirConfiguradorProva()">
+                            <i class="fas fa-cogs"></i> Montar Simulado R1
+                        </button>
+                    </div>
                 </div>
                 <div style="background: white; border-radius: 8px; border: 1px solid var(--border-color); overflow: hidden;">
             
@@ -13823,6 +13909,362 @@ Os valores existem apenas para cobrir a infraestrutura em nuvem e manter o proje
             if (ev.target === modalContaOverlay) window.fecharModalContaUsuario();
         });
     }
+
+    // =================================================================
+    // IMPORTACAO DE PROVAS EM PDF (QUESTOES + IMAGENS + GABARITO + COMENTARIOS)
+    // Suporta PDF unico ou arquivos separados, sem limite de questoes (multi-lote)
+    // =================================================================
+    let modoImportProvaAtual = "separado";
+    let importProvaEmAndamento = false;
+
+    window.abrirModalImportarProvaPDF = () => {
+        if (!isPremium) { mostrarModalUpgrade(); return; }
+        const modal = document.getElementById("modalImportarProvaPDF");
+        if (!modal) return;
+        document.getElementById("inpTituloProvaImport").value = "";
+        ["inpProvaPdfQuestoes", "inpProvaPdfGabarito", "inpProvaPdfComentarios", "inpProvaPdfUnico"].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.value = "";
+        });
+        const boxProg = document.getElementById("boxProgressoImportProva");
+        if (boxProg) boxProg.style.display = "none";
+        window.alternarModoImportProva("separado");
+        modal.style.display = "flex";
+    };
+
+    window.fecharModalImportarProvaPDF = () => {
+        if (importProvaEmAndamento) return;
+        const modal = document.getElementById("modalImportarProvaPDF");
+        if (modal) modal.style.display = "none";
+    };
+
+    window.alternarModoImportProva = (modo) => {
+        modoImportProvaAtual = modo === "unico" ? "unico" : "separado";
+        const ehUnico = modoImportProvaAtual === "unico";
+        const bSep = document.getElementById("boxImportProvaSeparado");
+        const bUni = document.getElementById("boxImportProvaUnico");
+        const btnSep = document.getElementById("btnModoProvaSeparado");
+        const btnUni = document.getElementById("btnModoProvaUnico");
+
+        if (bSep) bSep.style.display = ehUnico ? "none" : "flex";
+        if (bUni) bUni.style.display = ehUnico ? "flex" : "none";
+        if (btnSep) {
+            btnSep.style.border = !ehUnico ? "1.5px solid #2563eb" : "1px solid #e2e8f0";
+            btnSep.style.background = !ehUnico ? "#eff6ff" : "#ffffff";
+        }
+        if (btnUni) {
+            btnUni.style.border = ehUnico ? "1.5px solid #2563eb" : "1px solid #e2e8f0";
+            btnUni.style.background = ehUnico ? "#eff6ff" : "#ffffff";
+        }
+    };
+
+    function atualizarProgressoImportProva(pct, texto) {
+        const box = document.getElementById("boxProgressoImportProva");
+        const st = document.getElementById("statusImportProva");
+        const pEl = document.getElementById("pctImportProva");
+        const bar = document.getElementById("barraProgressoImportProva");
+        const pSafe = Math.max(0, Math.min(100, Math.round(pct)));
+        if (box) box.style.display = "block";
+        if (st) st.textContent = texto;
+        if (pEl) pEl.textContent = `${pSafe}%`;
+        if (bar) bar.style.width = `${pSafe}%`;
+    }
+
+    async function extrairTextoPuroDePDF(file) {
+        const buf = await file.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+        const partes = [];
+        for (let p = 1; p <= pdf.numPages; p++) {
+            const page = await pdf.getPage(p);
+            const tc = await page.getTextContent();
+            const txt = (tc.items || []).map(it => it.str || "").join(" ").replace(/\s+/g, " ").trim();
+            if (txt) partes.push(`=== PÁGINA ${p} ===\n${txt}`);
+        }
+        return partes.join("\n\n");
+    }
+
+    function fatiarTextoEmLotes(texto, tamanhoMax = 22000) {
+        const limpo = String(texto || "").trim();
+        if (!limpo) return [];
+        const lotes = [];
+        for (let i = 0; i < limpo.length; i += tamanhoMax) {
+            lotes.push(limpo.slice(i, i + tamanhoMax));
+        }
+        return lotes;
+    }
+
+    function montarHtmlSimuladoDeQuestoes(questoesOrdenadas, mapaImagensUrl) {
+        const esc = (s) => String(s || "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
+
+        return questoesOrdenadas.map((q, idx) => {
+            const num = q.numero || (idx + 1);
+            const corretaLetra = String(q.correta || "").trim().toUpperCase().slice(0, 1);
+            const imgsIds = Array.isArray(q.imagensIds) ? q.imagensIds : [];
+            const imgsHtml = imgsIds
+                .map(id => mapaImagensUrl.get(Number(id)))
+                .filter(Boolean)
+                .map(url => `<img src="${esc(url)}" referrerpolicy="no-referrer" style="max-width:100%; max-height:340px; object-fit:contain; display:block; margin:10px auto 12px auto; border-radius:8px; cursor:zoom-in;">`)
+                .join("");
+
+            const alts = Array.isArray(q.alternativas) ? q.alternativas : [];
+            const altsHtml = alts.map((alt) => {
+                const letra = String(alt?.letra || "").trim().toUpperCase().slice(0, 1);
+                const textoAlt = esc(alt?.texto || "");
+                const ehCorreta = corretaLetra && letra === corretaLetra;
+                return `<div class='quiz-opt' onclick="window.checkAnswer(this, ${ehCorreta ? "true" : "false"})">${letra}) ${textoAlt}</div>`;
+            }).join("\n");
+
+            const comentTxt = esc(q.comentario || (corretaLetra ? `Gabarito oficial: alternativa ${corretaLetra}.` : "Questão sem gabarito oficial identificado."));
+            const badgeAnulada = String(q.correta || "").toUpperCase().includes("ANUL")
+                ? ` <span style="font-size:11px; color:#b45309; background:#fef3c7; padding:2px 6px; border-radius:4px;">Anulada</span>`
+                : "";
+
+            return `<div class='quiz-card'>
+<div class='quiz-question'><strong>Questão ${num}.</strong>${badgeAnulada} ${esc(q.enunciado || "")}${imgsHtml}</div>
+<div class='quiz-options'>
+${altsHtml}
+</div>
+<div class='quiz-feedback' style='display:none;'><strong>Gabarito: ${esc(q.correta || "N/D")}</strong> — ${comentTxt}</div>
+</div>`;
+        }).join("\n\n");
+    }
+
+    window.processarImportacaoProvaPDF = async () => {
+        if (!isPremium) { mostrarModalUpgrade(); return; }
+        if (!currentUID || importProvaEmAndamento) return;
+
+        const ehUnico = modoImportProvaAtual === "unico";
+        const fileUnico = document.getElementById("inpProvaPdfUnico")?.files?.[0] || null;
+        const fileQuestoes = ehUnico ? fileUnico : (document.getElementById("inpProvaPdfQuestoes")?.files?.[0] || null);
+        const fileGabarito = ehUnico ? null : (document.getElementById("inpProvaPdfGabarito")?.files?.[0] || null);
+        const fileComentarios = ehUnico ? null : (document.getElementById("inpProvaPdfComentarios")?.files?.[0] || null);
+        const extrairImgs = document.getElementById("chkExtrairImagensProva")?.checked !== false;
+
+        if (!fileQuestoes) {
+            return alert(ehUnico ? "Selecione o arquivo PDF completo da prova." : "Selecione o PDF do Caderno de Questões.");
+        }
+        if (!ehUnico && !fileGabarito) {
+            return alert("Selecione o PDF do Gabarito Oficial (ou alterne para o modo PDF único).");
+        }
+
+        const tituloInput = (document.getElementById("inpTituloProvaImport")?.value || "").trim();
+        const tituloFinal = tituloInput || fileQuestoes.name.replace(/\.pdf$/i, "").trim() || "Simulado Importado";
+
+        const btnExec = document.getElementById("btnExecutarImportProva");
+        const btnCanc = document.getElementById("btnCancelarImportProva");
+        importProvaEmAndamento = true;
+        if (btnExec) { btnExec.disabled = true; btnExec.textContent = "Processando prova..."; }
+        if (btnCanc) btnCanc.disabled = true;
+
+        try {
+            // 1. Extrai páginas e imagens do Caderno de Questões
+            atualizarProgressoImportProva(8, "Lendo páginas e extraindo figuras do caderno de questões...");
+            const paginasQuestoes = await extrairPaginasEImagensDePDF(fileQuestoes);
+            if (!paginasQuestoes || paginasQuestoes.length === 0) {
+                throw new Error("Não foi possível ler o texto deste PDF. Verifique se não é um PDF escaneado sem texto.");
+            }
+
+            // 2. Envia imagens extraídas para o armazenamento em nuvem
+            const mapaImagensUrl = new Map();
+            const paginasFormatadas = [];
+            let imgSeq = 0;
+
+            if (extrairImgs) {
+                const totalBlobs = paginasQuestoes.reduce((acc, p) => acc + (p.blobs?.length || 0), 0);
+                let enviados = 0;
+                for (const pag of paginasQuestoes) {
+                    const idsDaPagina = [];
+                    for (const bItem of (pag.blobs || [])) {
+                        try {
+                            enviados++;
+                            atualizarProgressoImportProva(
+                                10 + (totalBlobs > 0 ? Math.round((enviados / totalBlobs) * 18) : 0),
+                                `Enviando imagem ${enviados} de ${totalBlobs} (página ${pag.numero})...`
+                            );
+                            const imgComp = await compactarImagem(new File([bItem.blob], bItem.name, { type: "image/jpeg" }));
+                            const urlImg = await uploadMediaViaWorker(imgComp, "editor_images");
+                            const idAtual = imgSeq++;
+                            mapaImagensUrl.set(idAtual, urlImg);
+                            idsDaPagina.push(idAtual);
+                        } catch (errUp) {
+                            console.warn("Aviso imagem da prova:", errUp);
+                        }
+                    }
+                    const marcadoresImgs = idsDaPagina.length > 0
+                        ? `\n[IMAGENS DISPONÍVEIS NESTA PÁGINA: ${idsDaPagina.map(id => `[IMG_ID=${id}]`).join(", ")}]`
+                        : "";
+                    paginasFormatadas.push({
+                        numero: pag.numero,
+                        texto: `=== PÁGINA ${pag.numero} ===\n${pag.texto || ""}${marcadoresImgs}`
+                    });
+                }
+            } else {
+                for (const pag of paginasQuestoes) {
+                    paginasFormatadas.push({
+                        numero: pag.numero,
+                        texto: `=== PÁGINA ${pag.numero} ===\n${pag.texto || ""}`
+                    });
+                }
+            }
+
+            // 3. Extrai gabarito e comentários (suporta múltiplos lotes se for grande)
+            const gabaritoMapa = {};
+            const mesclarGabarito = (obj) => {
+                if (!obj || typeof obj !== "object") return;
+                for (const [k, v] of Object.entries(obj)) {
+                    const numKey = String(k).replace(/\D/g, "");
+                    if (!numKey || !v || typeof v !== "object") continue;
+                    const atual = gabaritoMapa[numKey] || { correta: "", comentario: "" };
+                    if (v.correta && !atual.correta) atual.correta = String(v.correta).trim().toUpperCase();
+                    if (v.comentario && String(v.comentario).trim().length > atual.comentario.length) {
+                        atual.comentario = String(v.comentario).trim();
+                    }
+                    gabaritoMapa[numKey] = atual;
+                }
+            };
+
+            if (!ehUnico && fileGabarito) {
+                atualizarProgressoImportProva(32, "Extraindo gabarito oficial...");
+                const txtGab = await extrairTextoPuroDePDF(fileGabarito);
+                const lotesGab = fatiarTextoEmLotes(txtGab, 22000);
+                for (let g = 0; g < lotesGab.length; g++) {
+                    atualizarProgressoImportProva(32 + Math.round(((g + 1) / Math.max(1, lotesGab.length)) * 10), `Mapeando gabarito (lote ${g + 1}/${lotesGab.length})...`);
+                    const resGab = await callWorker({
+                        action: "extrair_gabarito_prova_pdf",
+                        textoGabarito: lotesGab[g]
+                    }, `extrair_gabarito_${g + 1}`);
+                    mesclarGabarito(resGab?.gabarito);
+                }
+            }
+
+            if (!ehUnico && fileComentarios) {
+                atualizarProgressoImportProva(43, "Extraindo comentários da resolução...");
+                const txtCom = await extrairTextoPuroDePDF(fileComentarios);
+                const lotesCom = fatiarTextoEmLotes(txtCom, 22000);
+                for (let c = 0; c < lotesCom.length; c++) {
+                    atualizarProgressoImportProva(43 + Math.round(((c + 1) / Math.max(1, lotesCom.length)) * 10), `Mapeando comentários (lote ${c + 1}/${lotesCom.length})...`);
+                    const resCom = await callWorker({
+                        action: "extrair_gabarito_prova_pdf",
+                        textoGabarito: lotesCom[c]
+                    }, `extrair_comentarios_${c + 1}`);
+                    mesclarGabarito(resCom?.gabarito);
+                }
+            }
+
+            if (ehUnico) {
+                // No PDF único, procura páginas que mencionem gabarito/respostas para pré-mapear
+                const paginasGabarito = paginasFormatadas.filter(p => /gabarito|respostas\s+oficiais|chave\s+de\s+corre/i.test(p.texto));
+                if (paginasGabarito.length > 0) {
+                    const txtGabUnico = paginasGabarito.map(p => p.texto).join("\n\n");
+                    const lotesGU = fatiarTextoEmLotes(txtGabUnico, 22000);
+                    for (let g = 0; g < lotesGU.length; g++) {
+                        atualizarProgressoImportProva(38, `Mapeando gabarito interno do PDF (${g + 1}/${lotesGU.length})...`);
+                        const resGU = await callWorker({
+                            action: "extrair_gabarito_prova_pdf",
+                            textoGabarito: lotesGU[g]
+                        }, `extrair_gab_unico_${g + 1}`);
+                        mesclarGabarito(resGU?.gabarito);
+                    }
+                }
+            }
+
+            // 4. Agrupa páginas do Caderno de Questões em lotes de ~14.000 caracteres (com sobreposição de 1 página para não cortar questão na virada!)
+            const lotesPaginas = [];
+            let idxPag = 0;
+            while (idxPag < paginasFormatadas.length) {
+                let txtAcum = "";
+                const inicioLote = idxPag;
+                while (idxPag < paginasFormatadas.length && (txtAcum.length === 0 || txtAcum.length + paginasFormatadas[idxPag].texto.length <= 14500)) {
+                    txtAcum += paginasFormatadas[idxPag].texto + "\n\n";
+                    idxPag++;
+                }
+                lotesPaginas.push(txtAcum);
+                // Recua 1 página se ainda há mais páginas e o lote teve mais de 1 página (evita cortar questão entre páginas)
+                if (idxPag < paginasFormatadas.length && idxPag - inicioLote > 1) {
+                    idxPag -= 1;
+                }
+            }
+
+            // 5. Extrai questões lote a lote (múltiplas requisições automáticas, sem limite de questões!)
+            const questoesPorNumero = new Map();
+            let seqFallback = 10000;
+
+            for (let l = 0; l < lotesPaginas.length; l++) {
+                const pctLote = 54 + Math.round(((l + 1) / Math.max(1, lotesPaginas.length)) * 38);
+                atualizarProgressoImportProva(
+                    pctLote,
+                    `Extraindo questões — lote ${l + 1} de ${lotesPaginas.length} (${questoesPorNumero.size} extraídas até agora)...`
+                );
+
+                const resLote = await callWorker({
+                    action: "extrair_questoes_lote_pdf",
+                    textoLote: lotesPaginas[l],
+                    gabaritoParcial: gabaritoMapa,
+                    modoPdfUnico: ehUnico
+                }, `extrair_questoes_lote_${l + 1}`);
+
+                const listaLote = Array.isArray(resLote?.questoes) ? resLote.questoes : [];
+                for (const q of listaLote) {
+                    if (!q || !q.enunciado || !Array.isArray(q.alternativas) || q.alternativas.length < 2) continue;
+                    const num = Number(q.numero) > 0 ? Number(q.numero) : ++seqFallback;
+                    const gabOficial = gabaritoMapa[String(num)];
+
+                    const qNorm = {
+                        numero: num,
+                        enunciado: String(q.enunciado).trim(),
+                        imagensIds: Array.isArray(q.imagensIds) ? q.imagensIds : [],
+                        alternativas: q.alternativas,
+                        correta: (gabOficial?.correta || q.correta || "").toString().trim().toUpperCase(),
+                        comentario: (gabOficial?.comentario && gabOficial.comentario.length > String(q.comentario || "").length)
+                            ? gabOficial.comentario
+                            : String(q.comentario || "").trim()
+                    };
+
+                    const existente = questoesPorNumero.get(num);
+                    if (!existente || qNorm.enunciado.length > existente.enunciado.length) {
+                        questoesPorNumero.set(num, qNorm);
+                    }
+                }
+            }
+
+            const questoesFinais = Array.from(questoesPorNumero.values()).sort((a, b) => a.numero - b.numero);
+            if (questoesFinais.length === 0) {
+                throw new Error("Nenhuma questão de múltipla escolha pôde ser extraída deste PDF.");
+            }
+
+            // 6. Monta o HTML nativo do simulado e salva em Meus Simulados
+            atualizarProgressoImportProva(95, `Salvando simulado interativo com ${questoesFinais.length} questões...`);
+            const htmlSimuladoFinal = montarHtmlSimuladoDeQuestoes(questoesFinais, mapaImagensUrl);
+
+            await addDoc(collection(db, "planners", currentUID, "quizzes"), {
+                titulo: `${tituloFinal} (${questoesFinais.length} questões)`,
+                html: htmlSimuladoFinal,
+                criadoEm: serverTimestamp(),
+                origemId: null,
+                importadoPDF: true,
+                totalQuestoes: questoesFinais.length
+            });
+
+            atualizarProgressoImportProva(100, `Concluído: ${questoesFinais.length} questões importadas com sucesso.`);
+            await carregarAbaQuizzes();
+
+            importProvaEmAndamento = false;
+            window.fecharModalImportarProvaPDF();
+            showFeedback(`Simulado importado com ${questoesFinais.length} questões!`, false);
+            window.abrirQuizPlayer(`${tituloFinal} (${questoesFinais.length} questões)`, htmlSimuladoFinal);
+        } catch (err) {
+            console.error("Erro ao importar prova de PDF:", err);
+            alert("Não foi possível importar a prova: " + (err?.message || "Erro desconhecido."));
+        } finally {
+            importProvaEmAndamento = false;
+            if (btnExec) { btnExec.disabled = false; btnExec.textContent = "Criar Simulado Interativo"; }
+            if (btnCanc) btnCanc.disabled = false;
+        }
+    };
 
     </script>
     <script type="module" src="padrao_simulado.js"></script>
