@@ -1495,6 +1495,9 @@
                 <button type="button" id="tabContaPlano" onclick="window.alternarAbaContaUsuario('plano')" style="padding:11px 14px; border:none; border-bottom:2px solid transparent; background:transparent; color:#64748b; font-weight:600; font-size:13px; cursor:pointer; display:inline-flex; align-items:center; gap:7px;">
                     <i class="fas fa-credit-card" style="font-size:12px;"></i> Plano e Pagamento
                 </button>
+                <button type="button" id="tabContaUso" onclick="window.alternarAbaContaUsuario('uso')" style="padding:11px 14px; border:none; border-bottom:2px solid transparent; background:transparent; color:#64748b; font-weight:600; font-size:13px; cursor:pointer; display:inline-flex; align-items:center; gap:7px;">
+                    <i class="fas fa-chart-bar" style="font-size:12px;"></i> Meu Uso e Limites
+                </button>
             </div>
 
             <div style="padding:22px; overflow-y:auto; flex:1;">
@@ -1619,6 +1622,72 @@
                                 Assinar Plano Pago
                             </button>
                         </div>
+                    </div>
+                </div>
+
+                <!-- ABA MEU USO E LIMITES -->
+                <div id="painelContaUso" style="display:none; flex-direction:column; gap:16px;">
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+                        <div>
+                            <div style="font-size:14px; font-weight:700; color:#0f172a;">Consumo e disponibilidade da conta</div>
+                            <div style="font-size:12px; color:#64748b; margin-top:2px;">Acompanhe seu armazenamento e suas cotas diárias de processamento</div>
+                        </div>
+                        <button type="button" id="btnAtualizarUsoConta" onclick="window.carregarUsoELimitesUsuario(true)" style="padding:6px 12px; border-radius:8px; border:1px solid #cbd5e1; background:#ffffff; color:#0f172a; font-size:12px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
+                            <i class="fas fa-sync-alt" style="font-size:11px; color:#475569;"></i> Atualizar
+                        </button>
+                    </div>
+
+                    <div id="usoStatusCarregamento" style="display:none; padding:10px 12px; border-radius:8px; background:#f8fafc; border:1px solid #e2e8f0; color:#475569; font-size:12.5px;">
+                        Consultando uso atualizado...
+                    </div>
+
+                    <!-- Card 1: Memória / Armazenamento -->
+                    <div style="padding:16px; border-radius:12px; border:1px solid #e2e8f0; background:#ffffff;">
+                        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">
+                            <div style="font-size:13px; font-weight:600; color:#0f172a; display:flex; align-items:center; gap:8px;">
+                                <i class="fas fa-hdd" style="color:#475569; font-size:13px;"></i>
+                                <span>Armazenamento em nuvem</span>
+                            </div>
+                            <span id="usoMemoriaPercent" style="font-size:12px; font-weight:700; color:#0f172a;">0%</span>
+                        </div>
+                        <div style="width:100%; height:8px; border-radius:999px; background:#f1f5f9; overflow:hidden; margin-bottom:10px;">
+                            <div id="usoMemoriaBarra" style="width:0%; height:100%; border-radius:999px; background:#2563eb; transition:width 0.3s ease;"></div>
+                        </div>
+                        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; font-size:12px; color:#475569;">
+                            <span id="usoMemoriaResumo">0 MB utilizados de 500 MB</span>
+                            <span id="usoMemoriaDisponivel" style="font-weight:600; color:#0f172a;">500 MB disponíveis</span>
+                        </div>
+                    </div>
+
+                    <!-- Cards 2 e 3: Resumos de 1h e Transcrições de 1h -->
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px;">
+                        <div style="padding:16px; border-radius:12px; border:1px solid #e2e8f0; background:#ffffff;">
+                            <div style="font-size:12.5px; font-weight:600; color:#475569; display:flex; align-items:center; gap:7px; margin-bottom:10px;">
+                                <i class="fas fa-file-alt" style="color:#475569;"></i>
+                                <span>Resumos de 1h</span>
+                            </div>
+                            <div id="usoResumosRestantes" style="font-size:22px; font-weight:700; color:#0f172a; line-height:1.2;">--</div>
+                            <div id="usoResumosDetalhe" style="font-size:12px; color:#64748b; margin:4px 0 10px 0;">disponíveis hoje</div>
+                            <div style="width:100%; height:6px; border-radius:999px; background:#f1f5f9; overflow:hidden;">
+                                <div id="usoResumosBarra" style="width:0%; height:100%; border-radius:999px; background:#0f172a; transition:width 0.3s ease;"></div>
+                            </div>
+                        </div>
+
+                        <div style="padding:16px; border-radius:12px; border:1px solid #e2e8f0; background:#ffffff;">
+                            <div style="font-size:12.5px; font-weight:600; color:#475569; display:flex; align-items:center; gap:7px; margin-bottom:10px;">
+                                <i class="fas fa-microphone" style="color:#475569;"></i>
+                                <span>Transcrições de 1h</span>
+                            </div>
+                            <div id="usoTranscricoesRestantes" style="font-size:22px; font-weight:700; color:#0f172a; line-height:1.2;">--</div>
+                            <div id="usoTranscricoesDetalhe" style="font-size:12px; color:#64748b; margin:4px 0 10px 0;">disponíveis hoje</div>
+                            <div style="width:100%; height:6px; border-radius:999px; background:#f1f5f9; overflow:hidden;">
+                                <div id="usoTranscricoesBarra" style="width:0%; height:100%; border-radius:999px; background:#0f172a; transition:width 0.3s ease;"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="font-size:11.5px; color:#64748b; padding:10px 12px; border-radius:8px; background:#f8fafc; border:1px solid #e2e8f0; line-height:1.5;">
+                        As cotas diárias de processamento são renovadas automaticamente a cada 24 horas. Excluir arquivos antigos libera espaço imediatamente no seu armazenamento.
                     </div>
                 </div>
             </div>
@@ -13155,7 +13224,7 @@ Se quiser conhecer os detalhes ou liberar os recursos avançados de IA, clique n
     }
 
     // =================================================================
-    // 👤 MINHA CONTA, FOTO COMPACTADA (CLOUDFLARE R2) E ASSINATURA (MERCADO PAGO)
+    // MINHA CONTA, PERFIL, ASSINATURA E METRICAS DE USO
     // =================================================================
     const CONFIG_PLANO_MERCADO_PAGO = {
         valorExibicao: "Valor em definição", // Ex: "R$ 14,90 /mês" quando definir
@@ -13238,6 +13307,19 @@ Se quiser conhecer os detalhes ou liberar os recursos avançados de IA, clique n
                 window.abrirModalContaUsuario("perfil");
             };
             menuPai.insertBefore(btnConta, btnSair);
+
+            const btnUso = document.createElement("button");
+            btnUso.type = "button";
+            btnUso.className = "btn-uso-limites-topo-injetado";
+            btnUso.style.cssText = "width:100%; text-align:left; padding:9px 14px; border:none; border-bottom:1px solid #f1f5f9; background:transparent; color:#0f172a; font-size:13px; font-weight:500; cursor:pointer; display:flex; align-items:center; gap:8px; font-family:inherit;";
+            btnUso.innerHTML = `<i class="fas fa-chart-bar" style="color:#475569; font-size:14px;"></i><span>Meu Uso e Limites</span>`;
+            btnUso.onmouseenter = () => { btnUso.style.background = "#f8fafc"; };
+            btnUso.onmouseleave = () => { btnUso.style.background = "transparent"; };
+            btnUso.onclick = (ev) => {
+                ev.stopPropagation();
+                window.abrirModalContaUsuario("uso");
+            };
+            menuPai.insertBefore(btnUso, btnSair);
         }
 
         if (window._contaUsuarioDados?.fotoUrl) {
@@ -13294,7 +13376,7 @@ Se quiser conhecer os detalhes ou liberar os recursos avançados de IA, clique n
             const file = ev.target.files?.[0];
             if (!file || !currentUID) return;
             const statusEl = document.getElementById("statusUploadFotoPerfil");
-            if (statusEl) statusEl.textContent = "Compactando e enviando para o Cloudflare R2...";
+            if (statusEl) statusEl.textContent = "Compactando e enviando imagem...";
             try {
                 const blobCompactado = await compactarFotoPerfilBlob(file);
                 const token = await auth.currentUser.getIdToken();
@@ -13320,7 +13402,7 @@ Se quiser conhecer os detalhes ou liberar os recursos avançados de IA, clique n
                 if (window._contaUsuarioDados) window._contaUsuarioDados.fotoUrl = data.url;
                 aplicarFotoNosAvatares(data.url, window._contaUsuarioDados?.nome || "");
                 const kbAprox = Math.max(1, Math.round((data.bytes || blobCompactado.size) / 1024));
-                if (statusEl) statusEl.textContent = `Foto salva no R2 (${kbAprox} KB)`;
+                if (statusEl) statusEl.textContent = `Foto atualizada (${kbAprox} KB)`;
             } catch (err) {
                 console.error("Erro ao salvar foto de perfil:", err);
                 if (statusEl) statusEl.textContent = "Erro: " + (err?.message || "não foi possível enviar.");
@@ -13333,7 +13415,7 @@ Se quiser conhecer os detalhes ou liberar os recursos avançados de IA, clique n
     window.removerFotoPerfilUsuario = async () => {
         if (!currentUID) return;
         const statusEl = document.getElementById("statusUploadFotoPerfil");
-        if (statusEl) statusEl.textContent = "Removendo do Cloudflare R2...";
+        if (statusEl) statusEl.textContent = "Removendo foto...";
         try {
             const token = await auth.currentUser.getIdToken();
             await fetch(WORKER_URL + "delete-avatar", {
@@ -13374,21 +13456,125 @@ Se quiser conhecer os detalhes ou liberar os recursos avançados de IA, clique n
         setTimeout(injetarBotaoContaNoMenuTopo, 500);
     };
 
-    window.alternarAbaContaUsuario = (aba) => {
-        const ehPlano = aba === "plano";
-        const pPerfil = document.getElementById("painelContaPerfil");
-        const pPlano = document.getElementById("painelContaPlano");
-        const tPerfil = document.getElementById("tabContaPerfil");
-        const tPlano = document.getElementById("tabContaPlano");
-        if (pPerfil) pPerfil.style.display = ehPlano ? "none" : "flex";
-        if (pPlano) pPlano.style.display = ehPlano ? "flex" : "none";
-        if (tPerfil) {
-            tPerfil.style.borderBottomColor = ehPlano ? "transparent" : "#0f172a";
-            tPerfil.style.color = ehPlano ? "#64748b" : "#0f172a";
+    function formatarBytesLegivel(bytes) {
+        const b = Math.max(0, Number(bytes) || 0);
+        if (b >= 1024 * 1024 * 1024) return `${(b / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+        if (b >= 1024 * 1024) return `${(b / (1024 * 1024)).toFixed(1)} MB`;
+        if (b >= 1024) return `${Math.round(b / 1024)} KB`;
+        return `${b} B`;
+    }
+
+    window.carregarUsoELimitesUsuario = async (forcar = false) => {
+        const statusEl = document.getElementById("usoStatusCarregamento");
+        const btnAtualizar = document.getElementById("btnAtualizarUsoConta");
+        if (!auth.currentUser) return;
+
+        if (statusEl) {
+            statusEl.style.display = "block";
+            statusEl.textContent = "Consultando uso atualizado...";
         }
-        if (tPlano) {
-            tPlano.style.borderBottomColor = ehPlano ? "#0f172a" : "transparent";
-            tPlano.style.color = ehPlano ? "#0f172a" : "#64748b";
+        if (btnAtualizar) btnAtualizar.disabled = true;
+
+        try {
+            const token = await auth.currentUser.getIdToken();
+            const res = await fetch(WORKER_URL + "uso-usuario", {
+                method: "POST",
+                headers: { "x-firebase-token": token }
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.ok) {
+                throw new Error(data.error || "Não foi possível consultar o consumo agora.");
+            }
+
+            const usado = Number(data.armazenamento?.usadoBytes || 0);
+            const limite = Math.max(1, Number(data.armazenamento?.limiteBytes || 500 * 1024 * 1024));
+            const disponivel = Math.max(0, limite - usado);
+            const pctMem = Math.min(100, Math.round((usado / limite) * 100));
+
+            const elPct = document.getElementById("usoMemoriaPercent");
+            const elBar = document.getElementById("usoMemoriaBarra");
+            const elRes = document.getElementById("usoMemoriaResumo");
+            const elDisp = document.getElementById("usoMemoriaDisponivel");
+            if (elPct) elPct.textContent = `${pctMem}%`;
+            if (elBar) {
+                elBar.style.width = `${Math.max(pctMem, usado > 0 ? 2 : 0)}%`;
+                elBar.style.background = pctMem >= 85 ? "#dc2626" : pctMem >= 65 ? "#d97706" : "#2563eb";
+            }
+            if (elRes) elRes.textContent = `${formatarBytesLegivel(usado)} utilizados de ${formatarBytesLegivel(limite)}`;
+            if (elDisp) elDisp.textContent = `${formatarBytesLegivel(disponivel)} disponíveis`;
+
+            const ehAdmin = data.isAdmin === true;
+            const resObj = data.resumos1h || {};
+            const trObj = data.transcricoes1h || {};
+
+            const elResRest = document.getElementById("usoResumosRestantes");
+            const elResDet = document.getElementById("usoResumosDetalhe");
+            const elResBar = document.getElementById("usoResumosBarra");
+            if (ehAdmin || resObj.limiteDiario === null) {
+                if (elResRest) elResRest.textContent = "Ilimitado";
+                if (elResDet) elResDet.textContent = `${resObj.usadosHoje || 0} realizado(s) hoje · conta sem limite diário`;
+                if (elResBar) { elResBar.style.width = "100%"; elResBar.style.background = "#16a34a"; }
+            } else {
+                const limR = Math.max(1, Number(resObj.limiteDiario || 15));
+                const restR = Math.max(0, Number(resObj.restantesHoje ?? limR));
+                const pctR = Math.min(100, Math.round(((limR - restR) / limR) * 100));
+                if (elResRest) elResRest.textContent = `${restR} de ${limR}`;
+                if (elResDet) elResDet.textContent = `restantes hoje (${resObj.usadosHoje || 0} utilizado(s))`;
+                if (elResBar) {
+                    elResBar.style.width = `${pctR}%`;
+                    elResBar.style.background = pctR >= 85 ? "#dc2626" : "#0f172a";
+                }
+            }
+
+            const elTrRest = document.getElementById("usoTranscricoesRestantes");
+            const elTrDet = document.getElementById("usoTranscricoesDetalhe");
+            const elTrBar = document.getElementById("usoTranscricoesBarra");
+            if (ehAdmin || trObj.limiteDiario === null) {
+                if (elTrRest) elTrRest.textContent = "Ilimitado";
+                if (elTrDet) elTrDet.textContent = `${trObj.usadasHoje || 0}h processada(s) hoje · conta sem limite diário`;
+                if (elTrBar) { elTrBar.style.width = "100%"; elTrBar.style.background = "#16a34a"; }
+            } else {
+                const limT = Math.max(1, Number(trObj.limiteDiario || 6));
+                const restT = Math.max(0, Number(trObj.restantesHoje ?? limT));
+                const pctT = Math.min(100, Math.round(((limT - restT) / limT) * 100));
+                if (elTrRest) elTrRest.textContent = `${restT} de ${limT}`;
+                if (elTrDet) elTrDet.textContent = `restantes hoje (${trObj.usadasHoje || 0}h utilizada(s))`;
+                if (elTrBar) {
+                    elTrBar.style.width = `${pctT}%`;
+                    elTrBar.style.background = pctT >= 85 ? "#dc2626" : "#0f172a";
+                }
+            }
+
+            if (statusEl) statusEl.style.display = "none";
+        } catch (err) {
+            if (statusEl) {
+                statusEl.style.display = "block";
+                statusEl.textContent = "Não foi possível carregar os dados de consumo no momento.";
+            }
+        } finally {
+            if (btnAtualizar) btnAtualizar.disabled = false;
+        }
+    };
+
+    window.alternarAbaContaUsuario = (aba) => {
+        const ativa = (aba === "plano" || aba === "uso") ? aba : "perfil";
+        const mapa = [
+            { id: "perfil", painel: "painelContaPerfil", tab: "tabContaPerfil" },
+            { id: "plano", painel: "painelContaPlano", tab: "tabContaPlano" },
+            { id: "uso", painel: "painelContaUso", tab: "tabContaUso" }
+        ];
+        mapa.forEach(({ id, painel, tab }) => {
+            const p = document.getElementById(painel);
+            const t = document.getElementById(tab);
+            const on = id === ativa;
+            if (p) p.style.display = on ? "flex" : "none";
+            if (t) {
+                t.style.borderBottomColor = on ? "#0f172a" : "transparent";
+                t.style.color = on ? "#0f172a" : "#64748b";
+            }
+        });
+        if (ativa === "uso") {
+            window.carregarUsoELimitesUsuario(false);
         }
     };
 
