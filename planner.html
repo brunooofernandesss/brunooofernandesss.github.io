@@ -344,7 +344,14 @@
         background: #fff; border: 1px solid #e9e9e7; border-radius: 8px;
         padding: 20px; margin-bottom: 15px; box-shadow: 0 2px 4px rgba(0,0,0,0.02);
     }
-    .quiz-question { font-weight: 600; margin-bottom: 12px; color: #37352f; font-size: 15px; }
+    .quiz-question { font-weight: 600; margin-bottom: 12px; color: #37352f; font-size: 15px; line-height: 1.5; }
+    .quiz-table-wrap { overflow-x: auto; margin: 12px 0; border: 1px solid #e2e4e8; border-radius: 6px; background: #fff; }
+    .quiz-table { width: 100%; border-collapse: collapse; font-size: 13.5px; font-weight: 400; color: #2f3437; line-height: 1.45; }
+    .quiz-table th { background: #f7f7f5; color: #1f2937; font-weight: 600; text-align: left; padding: 8px 12px; border-bottom: 1.5px solid #d1d5db; border-right: 1px solid #eceef0; }
+    .quiz-table td { padding: 7px 12px; border-bottom: 1px solid #eceef0; border-right: 1px solid #eceef0; vertical-align: top; }
+    .quiz-table th:last-child, .quiz-table td:last-child { border-right: none; }
+    .quiz-table tbody tr:last-child td { border-bottom: none; }
+    .quiz-table tbody tr:nth-child(even) { background: #fafaf9; }
     .quiz-options { display: flex; flex-direction: column; gap: 8px; }
     .quiz-opt {
         padding: 10px 14px; border: 1px solid #ddd; border-radius: 6px;
@@ -5705,7 +5712,7 @@
         for (let p = 1; p <= pdf.numPages; p++) {
             const page = await pdf.getPage(p);
             const txtContent = await page.getTextContent();
-            const texto = (txtContent.items || []).map(it => it.str || "").join(" ").replace(/\s+/g, " ").trim();
+            const texto = extrairTextoComLayoutDePagina(txtContent);
 
             const blobsPagina = [];
             try {
@@ -13970,6 +13977,57 @@ Os valores existem apenas para cobrir a infraestrutura em nuvem e manter o proje
         if (bar) bar.style.width = `${pSafe}%`;
     }
 
+    function extrairTextoComLayoutDePagina(txtContent) {
+        const items = (txtContent?.items || []).filter(it => typeof it?.str === "string");
+        if (items.length === 0) return "";
+        const out = [];
+        let prevY = null;
+        let prevEndX = null;
+        let prevHasEOL = false;
+
+        for (const it of items) {
+            const raw = it.str;
+            const tr = Array.isArray(it.transform) ? it.transform : null;
+            const x = tr ? Number(tr[4]) : null;
+            const y = tr ? Number(tr[5]) : null;
+            const w = typeof it.width === "number" ? it.width : 0;
+
+            if (!raw.trim()) {
+                if (it.hasEOL) prevHasEOL = true;
+                continue;
+            }
+
+            if (prevY !== null && y !== null) {
+                const dy = Math.abs(y - prevY);
+                if (dy > 3.5 || prevHasEOL) {
+                    out.push(dy > 20 ? "\n\n" : "\n");
+                } else if (prevEndX !== null && x !== null) {
+                    const gap = x - prevEndX;
+                    if (gap > 12) {
+                        out.push(" | ");
+                    } else if (gap > 1.2) {
+                        out.push(" ");
+                    } else if (out.length > 0 && !/[\s\n(\/\-]$/.test(out[out.length - 1]) && !/^[,.;:?)\]]/.test(raw)) {
+                        out.push(" ");
+                    }
+                } else {
+                    out.push(" ");
+                }
+            }
+
+            out.push(raw.trim());
+            prevY = y;
+            prevEndX = (x !== null) ? (x + w) : null;
+            prevHasEOL = Boolean(it.hasEOL);
+        }
+
+        return out
+            .join("")
+            .replace(/[ \t]+\n/g, "\n")
+            .replace(/\n{3,}/g, "\n\n")
+            .trim();
+    }
+
     async function extrairTextoPuroDePDF(file) {
         const buf = await file.arrayBuffer();
         const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
@@ -13977,7 +14035,7 @@ Os valores existem apenas para cobrir a infraestrutura em nuvem e manter o proje
         for (let p = 1; p <= pdf.numPages; p++) {
             const page = await pdf.getPage(p);
             const tc = await page.getTextContent();
-            const txt = (tc.items || []).map(it => it.str || "").join(" ").replace(/\s+/g, " ").trim();
+            const txt = extrairTextoComLayoutDePagina(tc);
             if (txt) partes.push(`=== PÁGINA ${p} ===\n${txt}`);
         }
         return partes.join("\n\n");
@@ -14018,13 +14076,71 @@ Os valores existem apenas para cobrir a infraestrutura em nuvem e manter o proje
                 return `<div class='quiz-opt' onclick="window.checkAnswer(this, ${ehCorreta ? "true" : "false"})">${letra}) ${textoAlt}</div>`;
             }).join("\n");
 
-            const comentTxt = esc(q.comentario || (corretaLetra ? `Gabarito oficial: alternativa ${corretaLetra}.` : "Questão sem gabarito oficial identificado."));
+            const parsearCelulasTabela = (linha) => {
+                let s = String(linha || "").trim();
+                if (s.startsWith("|")) s = s.slice(1);
+                if (s.endsWith("|")) s = s.slice(0, -1);
+                return s.split("|").map(c => c.trim());
+            };
+            const ehSeparadorTabela = (linha) => /^\s*\|?(?:\s*:?-{2,}:?\s*\|)+\s*:?-{2,}:?\s*\|?\s*$/.test(String(linha || ""));
+            const formatarTextoComTabelasHtml = (textoBruto) => {
+                const linhas = String(textoBruto || "").replace(/\r\n/g, "\n").split("\n");
+                const blocos = [];
+                let textoAcum = [];
+                const descarregarTexto = () => {
+                    if (textoAcum.length === 0) return;
+                    const trecho = textoAcum.join("\n").trim();
+                    textoAcum = [];
+                    if (!trecho) return;
+                    const htmlTrecho = esc(trecho)
+                        .replace(/\n{2,}/g, "<br><br>")
+                        .replace(/\n/g, "<br>");
+                    blocos.push({ tipo: "texto", html: htmlTrecho });
+                };
+
+                let i = 0;
+                while (i < linhas.length) {
+                    const atual = linhas[i];
+                    const prox = linhas[i + 1];
+                    if (atual && atual.includes("|") && prox && ehSeparadorTabela(prox)) {
+                        descarregarTexto();
+                        const cabecalhos = parsearCelulasTabela(atual);
+                        i += 2;
+                        const linhasCorpo = [];
+                        while (i < linhas.length && linhas[i].trim() && linhas[i].includes("|")) {
+                            linhasCorpo.push(parsearCelulasTabela(linhas[i]));
+                            i++;
+                        }
+                        const ths = cabecalhos.map(c => `<th>${esc(c)}</th>`).join("");
+                        const trs = linhasCorpo.map(cols => {
+                            const cells = cabecalhos.map((_, ci) => `<td>${esc(cols[ci] ?? "")}</td>`).join("");
+                            return `<tr>${cells}</tr>`;
+                        }).join("");
+                        blocos.push({
+                            tipo: "tabela",
+                            html: `<div class="quiz-table-wrap"><table class="quiz-table"><thead><tr>${ths}</tr></thead><tbody>${trs}</tbody></table></div>`
+                        });
+                        continue;
+                    }
+                    textoAcum.push(atual);
+                    i++;
+                }
+                descarregarTexto();
+
+                return blocos.map((b, bi) => {
+                    if (b.tipo === "tabela") return b.html;
+                    return bi === 0 ? b.html : `<div style="margin-top:8px;">${b.html}</div>`;
+                }).join("");
+            };
+
+            const enunciadoHtml = formatarTextoComTabelasHtml(q.enunciado || "");
+            const comentTxt = formatarTextoComTabelasHtml(q.comentario || (corretaLetra ? `Gabarito oficial: alternativa ${corretaLetra}.` : "Questão sem gabarito oficial identificado."));
             const badgeAnulada = String(q.correta || "").toUpperCase().includes("ANUL")
                 ? ` <span style="font-size:11px; color:#b45309; background:#fef3c7; padding:2px 6px; border-radius:4px;">Anulada</span>`
                 : "";
 
             return `<div class='quiz-card'>
-<div class='quiz-question'><strong>Questão ${num}.</strong>${badgeAnulada} ${esc(q.enunciado || "")}${imgsHtml}</div>
+<div class='quiz-question'><strong>Questão ${num}.</strong>${badgeAnulada} ${enunciadoHtml}${imgsHtml}</div>
 <div class='quiz-options'>
 ${altsHtml}
 </div>
