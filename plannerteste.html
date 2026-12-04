@@ -1579,6 +1579,7 @@
                                     <li>12 resumos de 1h</li>
                                     <li>6h de transcrição</li>
                                     <li>250 MB em nuvem</li>
+                                    <li>40 ações inteligentes</li>
                                 </ul>
                             </div>
                         </button>
@@ -1594,6 +1595,7 @@
                                     <li>25 resumos de 1h</li>
                                     <li>15h de transcrição</li>
                                     <li>500 MB em nuvem</li>
+                                    <li>90 ações inteligentes</li>
                                 </ul>
                             </div>
                         </button>
@@ -1609,6 +1611,7 @@
                                     <li>50 resumos de 1h</li>
                                     <li>40h de transcrição</li>
                                     <li>1 GB em nuvem</li>
+                                    <li>200 ações inteligentes</li>
                                 </ul>
                             </div>
                         </button>
@@ -1716,6 +1719,20 @@
                             <div id="usoTranscricoesDetalhe" style="font-size:12px; color:#64748b; margin:4px 0 10px 0;">disponíveis no pacote</div>
                             <div style="width:100%; height:6px; border-radius:999px; background:#f1f5f9; overflow:hidden;">
                                 <div id="usoTranscricoesBarra" style="width:0%; height:100%; border-radius:999px; background:#0f172a; transition:width 0.3s ease;"></div>
+                            </div>
+                        </div>
+
+                        <div style="padding:16px; border-radius:12px; border:1px solid #e2e8f0; background:#ffffff; grid-column:1 / -1;">
+                            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; flex-wrap:wrap;">
+                                <div style="font-size:12.5px; font-weight:600; color:#475569; display:flex; align-items:center; gap:7px;">
+                                    <i class="fas fa-sliders-h" style="color:#475569;"></i>
+                                    <span>Ações inteligentes (imagens, anatomia, auditoria e fusão)</span>
+                                </div>
+                                <span id="usoExtrasRestantes" style="font-size:14px; font-weight:700; color:#0f172a;">--</span>
+                            </div>
+                            <div id="usoExtrasDetalhe" style="font-size:12px; color:#64748b; margin-bottom:9px;">disponíveis no pacote</div>
+                            <div style="width:100%; height:6px; border-radius:999px; background:#f1f5f9; overflow:hidden;">
+                                <div id="usoExtrasBarra" style="width:0%; height:100%; border-radius:999px; background:#0f172a; transition:width 0.3s ease;"></div>
                             </div>
                         </div>
                     </div>
@@ -13640,6 +13657,30 @@ Se quiser conhecer os detalhes ou liberar os recursos avançados de IA, clique n
                 if (elTrBar) {
                     elTrBar.style.width = `${pctT}%`;
                     elTrBar.style.background = pctT >= 85 ? "#dc2626" : "#0f172a";
+                }
+            }
+
+            const exObj = data.acoesExtras || {};
+            const elExRest = document.getElementById("usoExtrasRestantes");
+            const elExDet = document.getElementById("usoExtrasDetalhe");
+            const elExBar = document.getElementById("usoExtrasBarra");
+            if (ehAdmin || exObj.limitePacote === null) {
+                if (elExRest) elExRest.textContent = "Ilimitado";
+                if (elExDet) elExDet.textContent = `${exObj.usadasNoPacote || 0} ação(ões) realizada(s) · sem limite`;
+                if (elExBar) { elExBar.style.width = "100%"; elExBar.style.background = "#16a34a"; }
+            } else if (ehGratuito || Number(exObj.limitePacote) === 0) {
+                if (elExRest) elExRest.textContent = "0 disponíveis";
+                if (elExDet) elExDet.textContent = "Disponível a partir do Pacote Essencial";
+                if (elExBar) { elExBar.style.width = "0%"; elExBar.style.background = "#94a3b8"; }
+            } else {
+                const limE = Math.max(1, Number(exObj.limitePacote));
+                const restE = Math.max(0, Number(exObj.restantesNoPacote ?? limE));
+                const pctE = Math.min(100, Math.round(((limE - restE) / limE) * 100));
+                if (elExRest) elExRest.textContent = `${restE} de ${limE}`;
+                if (elExDet) elExDet.textContent = `restantes no pacote (${exObj.usadasNoPacote || 0} utilizada(s))`;
+                if (elExBar) {
+                    elExBar.style.width = `${pctE}%`;
+                    elExBar.style.background = pctE >= 85 ? "#dc2626" : "#0f172a";
                 }
             }
 
