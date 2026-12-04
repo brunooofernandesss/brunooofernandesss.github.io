@@ -9263,7 +9263,7 @@ REGRAS DE ATUAÇÃO EM VOZ:
 
         window.encerrarRoastMedSessao();
         const token = await getFirebaseToken();
-        const wsUrl = WORKER_URL.replace(/^http/, "ws") + "feynman-live?token=" + encodeURIComponent(token);
+        const wsUrl = WORKER_URL.replace(/^http/, "ws") + "roast-live?token=" + encodeURIComponent(token);
         const p = ROAST_PERSONAGENS[roastMedConfig.personagem] || ROAST_PERSONAGENS.examinador;
 
         return new Promise((resolve, reject) => {
@@ -9371,12 +9371,18 @@ REGRAS DE ATUAÇÃO EM VOZ:
 
     async function executarRoastMedTextoFallback(payload, textEl) {
         try {
-            const res = await callWorker({
-                action: "roast_med_comentario",
-                ...payload,
-                personagem: roastMedConfig.personagem,
-                nivel: roastMedConfig.nivel
-            }, "roast_med_comentario");
+            const token = await getFirebaseToken();
+            const r = await fetch(WORKER_URL + "roast-texto", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "x-firebase-token": token },
+                body: JSON.stringify({
+                    ...payload,
+                    personagem: roastMedConfig.personagem,
+                    nivel: roastMedConfig.nivel
+                })
+            });
+            const res = await r.json().catch(() => ({}));
+            if (!r.ok) throw new Error(res.error || "Erro");
             if (textEl) textEl.textContent = res?.comentario || "Sem comentários... mas estuda isso aí!";
         } catch (err) {
             if (textEl) textEl.textContent = "A banca engasgou agora (erro de conexão), mas olha o gabarito abaixo!";
@@ -9388,7 +9394,7 @@ REGRAS DE ATUAÇÃO EM VOZ:
         else roastStats.erros++;
         atualizarPlacarRoastUI();
 
-        if (!roastMedConfig.ativo || !isPremium) return;
+        if (!roastMedConfig.ativo) return;
 
         const p = ROAST_PERSONAGENS[roastMedConfig.personagem] || ROAST_PERSONAGENS.examinador;
         const oldBox = cardEl.querySelector('.roast-med-box');
@@ -9456,7 +9462,6 @@ Faça agora seu comentário falado no personagem!`;
     };
 
     window.executarJulgamentoSimuladoRoast = async () => {
-        if (!isPremium) { mostrarModalUpgrade(); return; }
         const respondidas = roastStats.acertos + roastStats.erros;
         if (respondidas === 0) return alert("Responda pelo menos 1 questão antes de pedir o Julgamento do Simulado!");
 
