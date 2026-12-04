@@ -9126,10 +9126,10 @@ REGRAS DE ATUAÇÃO EM VOZ:
     }
 
     function atualizarPlacarRoastUI() {
-        const el = document.getElementById("roastMedPlacar");
-        if (el) {
-            el.textContent = `${roastStats.acertos} ✅ · ${roastStats.erros} ❌`;
-        }
+        const elA = document.getElementById("roastMedAcertos");
+        const elE = document.getElementById("roastMedErros");
+        if (elA) elA.textContent = `${roastStats.acertos} ✓`;
+        if (elE) elE.textContent = `${roastStats.erros} ✕`;
     }
 
     async function executarRoastMedTextoFallback(payload, textEl) {
@@ -9229,12 +9229,12 @@ Faça agora seu comentário falado no personagem!`;
 
         container.style.display = "block";
         container.innerHTML = `
-            <div style="margin:12px 20px 0 20px; padding:14px 16px; border-radius:12px; background:#1e1b4b; color:#f8fafc; border-left:5px solid ${p.cor};">
+            <div style="margin:12px 20px 0 20px; padding:14px 16px; border-radius:10px; background:#faf5ff; color:#1e293b; border:1px solid #ddd6fe; border-left:4px solid #7c3aed;">
                 <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
-                    <strong style="font-size:13.5px;">⚖️ JULGAMENTO DO SIMULADO — ${p.emoji} ${p.nome} (${roastStats.acertos}/${respondidas})</strong>
-                    ${roastMedConfig.comVoz ? `<button type="button" id="btnPararJulgamentoVoz" style="font-size:11px; padding:2px 8px; border-radius:6px; border:none; background:#334155; color:#fff; cursor:pointer;">🔇 Silenciar</button>` : ''}
+                    <strong style="font-size:13px; color:#5b21b6;">⚖️ Julgamento do Simulado · ${p.emoji} ${p.nome} (${roastStats.acertos}/${respondidas})</strong>
+                    ${roastMedConfig.comVoz ? `<button type="button" id="btnPararJulgamentoVoz" style="font-size:11px; padding:3px 9px; border-radius:6px; border:1px solid #ddd6fe; background:#ffffff; color:#5b21b6; cursor:pointer; font-weight:600;">🔇 Silenciar</button>` : ''}
                 </div>
-                <div id="roastMedJulgamentoTexto" style="font-size:13.5px; line-height:1.55; color:#e2e8f0;">⚖️ A banca está reunida deliberando sobre o seu desempenho...</div>
+                <div id="roastMedJulgamentoTexto" style="font-size:13.5px; line-height:1.55; color:#334155;">⚖️ A banca está reunida deliberando sobre o seu desempenho...</div>
             </div>
         `;
         const btnSil = document.getElementById("btnPararJulgamentoVoz");
@@ -9287,32 +9287,49 @@ Faça agora seu comentário falado no personagem!`;
         const container = document.getElementById('viewContainer');
         const safeQuizHtml = sanitizarHTML(htmlContent, 'quiz');
 
+        const nomesCurtosPersonagens = {
+            examinador: "Examinador",
+            boteco: "Boteco",
+            professor: "Professor",
+            pesquisadora: "Pesquisadora",
+            decepcionado: "Decepcionado"
+        };
         const optsPersonagens = Object.entries(ROAST_PERSONAGENS)
-            .map(([k, v]) => `<option value="${k}" ${roastMedConfig.personagem === k ? 'selected' : ''}>${v.emoji} ${v.nome}</option>`)
+            .map(([k, v]) => `<option value="${k}" ${roastMedConfig.personagem === k ? 'selected' : ''}>${v.emoji} ${nomesCurtosPersonagens[k] || v.nome}</option>`)
             .join('');
 
         container.innerHTML = `
-            <div id="roastMedBar" style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:10px 16px; background:#18181b; color:#f4f4f5; border-bottom:1px solid #27272a; font-size:12px; flex-shrink:0;">
-                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                    <button type="button" id="btnToggleRoastAtivo" style="padding:4px 10px; border-radius:999px; border:none; cursor:pointer; font-weight:700; font-size:12px; background:${roastMedConfig.ativo ? '#dc2626' : '#3f3f46'}; color:#fff;">
-                        🔥 Roast Med: ${roastMedConfig.ativo ? 'ON' : 'OFF'}
+            <div id="roastMedBar" style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:9px 16px; background:#f8fafc; color:#334155; border-bottom:1px solid #e5e7eb; font-size:12px; flex-shrink:0; font-family:'Inter',system-ui,sans-serif;">
+                <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+                    <button type="button" id="btnToggleRoastAtivo" title="Ativar ou desativar o Roast Med" style="display:inline-flex; align-items:center; gap:6px; padding:4px 10px 4px 5px; border-radius:999px; border:1px solid ${roastMedConfig.ativo ? '#fca5a5' : '#cbd5e1'}; background:${roastMedConfig.ativo ? '#e11d48' : '#e2e8f0'}; color:${roastMedConfig.ativo ? '#ffffff' : '#475569'}; cursor:pointer; font-weight:600; font-size:11.5px; transition:all 0.15s ease;">
+                        <span style="width:13px; height:13px; border-radius:50%; background:#ffffff; box-shadow:0 1px 2px rgba(0,0,0,0.18); display:inline-block;"></span>
+                        <span>Roast Med</span>
                     </button>
-                    <select id="selRoastPersonagem" style="padding:4px 8px; border-radius:6px; border:1px solid #3f3f46; background:#27272a; color:#f4f4f5; font-size:12px;">
+                    <select id="selRoastPersonagem" title="Personagem da banca" style="padding:4px 9px; border-radius:7px; border:1px solid #e2e8f0; background:#ffffff; color:#1e293b; font-size:12px; font-weight:500; cursor:pointer; box-shadow:0 1px 2px rgba(15,23,42,0.03);">
                         ${optsPersonagens}
                     </select>
-                    <select id="selRoastNivel" style="padding:4px 8px; border-radius:6px; border:1px solid #3f3f46; background:#27272a; color:#f4f4f5; font-size:12px;">
-                        <option value="1" ${roastMedConfig.nivel === 1 ? 'selected' : ''}>Nível 1: Ironia</option>
-                        <option value="2" ${roastMedConfig.nivel === 2 ? 'selected' : ''}>Nível 2: Sem Paciência</option>
-                        <option value="3" ${roastMedConfig.nivel === 3 ? 'selected' : ''}>Nível 3: Banca do Inferno 🤬</option>
+                    <select id="selRoastNivel" title="Intensidade do deboche" style="padding:4px 9px; border-radius:7px; border:1px solid #e2e8f0; background:#ffffff; color:#1e293b; font-size:12px; font-weight:500; cursor:pointer; box-shadow:0 1px 2px rgba(15,23,42,0.03);">
+                        <option value="1" ${roastMedConfig.nivel === 1 ? 'selected' : ''}>Nível 1</option>
+                        <option value="2" ${roastMedConfig.nivel === 2 ? 'selected' : ''}>Nível 2</option>
+                        <option value="3" ${roastMedConfig.nivel === 3 ? 'selected' : ''}>Nível 3</option>
                     </select>
-                    <button type="button" id="btnToggleRoastVoz" style="padding:4px 10px; border-radius:6px; border:1px solid #3f3f46; cursor:pointer; font-size:12px; background:${roastMedConfig.comVoz ? '#0f766e' : '#27272a'}; color:#fff;">
-                        ${roastMedConfig.comVoz ? '🔊 Com Voz (Live)' : '🔇 Sem Voz (Só Texto)'}
-                    </button>
+                    <div id="roastSegVozTexto" style="display:inline-flex; align-items:center; padding:2px; border-radius:8px; background:#e2e8f0; border:1px solid #e2e8f0;">
+                        <button type="button" id="btnRoastModoVoz" style="padding:3px 9px; border-radius:6px; border:none; cursor:pointer; font-size:11.5px; font-weight:600; transition:all 0.15s ease; background:${roastMedConfig.comVoz ? '#ffffff' : 'transparent'}; color:${roastMedConfig.comVoz ? '#0f172a' : '#64748b'}; box-shadow:${roastMedConfig.comVoz ? '0 1px 2px rgba(15,23,42,0.08)' : 'none'};">
+                            🔊 Voz
+                        </button>
+                        <button type="button" id="btnRoastModoTexto" style="padding:3px 9px; border-radius:6px; border:none; cursor:pointer; font-size:11.5px; font-weight:600; transition:all 0.15s ease; background:${!roastMedConfig.comVoz ? '#ffffff' : 'transparent'}; color:${!roastMedConfig.comVoz ? '#0f172a' : '#64748b'}; box-shadow:${!roastMedConfig.comVoz ? '0 1px 2px rgba(15,23,42,0.08)' : 'none'};">
+                            Texto
+                        </button>
+                    </div>
                 </div>
-                <div style="display:flex; align-items:center; gap:8px;">
-                    <span id="roastMedPlacar" style="font-weight:700; font-size:12px; color:#d4d4d8;">0 ✅ · 0 ❌</span>
-                    <button type="button" onclick="window.executarJulgamentoSimuladoRoast()" style="padding:4px 10px; border-radius:6px; border:none; background:#7c3aed; color:#fff; font-weight:600; font-size:12px; cursor:pointer;">
-                        ⚖️ Julgamento Final
+                <div style="display:flex; align-items:center; gap:8px; margin-left:auto;">
+                    <div id="roastMedPlacar" style="display:inline-flex; align-items:center; gap:9px; padding:4px 10px; border-radius:7px; border:1px solid #e2e8f0; background:#ffffff; font-weight:600; font-size:11.5px; box-shadow:0 1px 2px rgba(15,23,42,0.03);">
+                        <span id="roastMedAcertos" style="color:#16a34a;">0 ✓</span>
+                        <span style="width:1px; height:11px; background:#e2e8f0;"></span>
+                        <span id="roastMedErros" style="color:#dc2626;">0 ✕</span>
+                    </div>
+                    <button type="button" onclick="window.executarJulgamentoSimuladoRoast()" style="display:inline-flex; align-items:center; gap:5px; padding:4px 11px; border-radius:7px; border:1px solid #c4b5fd; background:#faf5ff; color:#6d28d9; font-weight:600; font-size:11.5px; cursor:pointer; transition:all 0.15s ease;">
+                        <i class="fas fa-balance-scale" style="font-size:10.5px;"></i> Julgamento
                     </button>
                 </div>
             </div>
@@ -9330,27 +9347,48 @@ Faça agora seu comentário falado no personagem!`;
         document.getElementById('btnToggleRoastAtivo').onclick = function() {
             roastMedConfig.ativo = !roastMedConfig.ativo;
             salvarRoastMedConfig();
-            this.textContent = `🔥 Roast Med: ${roastMedConfig.ativo ? 'ON' : 'OFF'}`;
-            this.style.background = roastMedConfig.ativo ? '#dc2626' : '#3f3f46';
+            this.style.background = roastMedConfig.ativo ? '#e11d48' : '#e2e8f0';
+            this.style.borderColor = roastMedConfig.ativo ? '#fca5a5' : '#cbd5e1';
+            this.style.color = roastMedConfig.ativo ? '#ffffff' : '#475569';
             if (!roastMedConfig.ativo) window.encerrarRoastMedSessao();
         };
         document.getElementById('selRoastPersonagem').onchange = function() {
             roastMedConfig.personagem = this.value;
             salvarRoastMedConfig();
-            window.encerrarRoastMedSessao(); // Reconecta com a nova voz no próximo clique
+            window.encerrarRoastMedSessao();
         };
         document.getElementById('selRoastNivel').onchange = function() {
             roastMedConfig.nivel = Number(this.value) || 3;
             salvarRoastMedConfig();
             window.encerrarRoastMedSessao();
         };
-        document.getElementById('btnToggleRoastVoz').onclick = function() {
-            roastMedConfig.comVoz = !roastMedConfig.comVoz;
+        const aplicarEstiloVozTexto = () => {
+            const bV = document.getElementById('btnRoastModoVoz');
+            const bT = document.getElementById('btnRoastModoTexto');
+            if (bV) {
+                bV.style.background = roastMedConfig.comVoz ? '#ffffff' : 'transparent';
+                bV.style.color = roastMedConfig.comVoz ? '#0f172a' : '#64748b';
+                bV.style.boxShadow = roastMedConfig.comVoz ? '0 1px 2px rgba(15,23,42,0.08)' : 'none';
+            }
+            if (bT) {
+                bT.style.background = !roastMedConfig.comVoz ? '#ffffff' : 'transparent';
+                bT.style.color = !roastMedConfig.comVoz ? '#0f172a' : '#64748b';
+                bT.style.boxShadow = !roastMedConfig.comVoz ? '0 1px 2px rgba(15,23,42,0.08)' : 'none';
+            }
+        };
+        document.getElementById('btnRoastModoVoz').onclick = () => {
+            if (roastMedConfig.comVoz) return;
+            roastMedConfig.comVoz = true;
             salvarRoastMedConfig();
-            this.textContent = roastMedConfig.comVoz ? '🔊 Com Voz (Live)' : '🔇 Sem Voz (Só Texto)';
-            this.style.background = roastMedConfig.comVoz ? '#0f766e' : '#27272a';
-            if (!roastMedConfig.comVoz) window.encerrarRoastMedSessao();
-            else garantirAudioCtxRoast();
+            aplicarEstiloVozTexto();
+            garantirAudioCtxRoast();
+        };
+        document.getElementById('btnRoastModoTexto').onclick = () => {
+            if (!roastMedConfig.comVoz) return;
+            roastMedConfig.comVoz = false;
+            salvarRoastMedConfig();
+            aplicarEstiloVozTexto();
+            window.encerrarRoastMedSessao();
         };
         
         editingDocId = null;
