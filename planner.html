@@ -14288,42 +14288,70 @@ ${altsHtml}
                 }
             }
 
-            // 4. Agrupa páginas do Caderno de Questões em lotes de ~14.000 caracteres (com sobreposição de 1 página para não cortar questão na virada!)
+            // 4. Agrupa páginas do Caderno de Questões em lotes compactos de ~9.500 caracteres (com sobreposição de 1 página para não cortar questão na virada)
             const lotesPaginas = [];
             let idxPag = 0;
             while (idxPag < paginasFormatadas.length) {
-                let txtAcum = "";
+                const pagsDoLote = [];
+                let lenAcum = 0;
                 const inicioLote = idxPag;
-                while (idxPag < paginasFormatadas.length && (txtAcum.length === 0 || txtAcum.length + paginasFormatadas[idxPag].texto.length <= 14500)) {
-                    txtAcum += paginasFormatadas[idxPag].texto + "\n\n";
+                while (idxPag < paginasFormatadas.length && (pagsDoLote.length === 0 || lenAcum + paginasFormatadas[idxPag].texto.length <= 9500)) {
+                    pagsDoLote.push(paginasFormatadas[idxPag]);
+                    lenAcum += paginasFormatadas[idxPag].texto.length + 2;
                     idxPag++;
                 }
-                lotesPaginas.push(txtAcum);
+                lotesPaginas.push(pagsDoLote);
                 // Recua 1 página se ainda há mais páginas e o lote teve mais de 1 página (evita cortar questão entre páginas)
                 if (idxPag < paginasFormatadas.length && idxPag - inicioLote > 1) {
                     idxPag -= 1;
                 }
             }
 
-            // 5. Extrai questões lote a lote (múltiplas requisições automáticas, sem limite de questões!)
+            // 5. Extrai questões lote a lote com retry automático e divisão em sublotes caso algum lote estoure limite/timeout
             const questoesPorNumero = new Map();
             let seqFallback = 10000;
+            const aguardarMs = (ms) => new Promise(r => setTimeout(r, ms));
+
+            const extrairComRetryESplit = async (pagsSub, labelSub, pctBase, depth = 0) => {
+                const textoSub = pagsSub.map(p => p.texto).join("\n\n");
+                for (let tent = 1; tent <= 2; tent++) {
+                    try {
+                        if (tent > 1) {
+                            atualizarProgressoImportProva(pctBase, `Tentando novamente ${labelSub} (${questoesPorNumero.size} extraídas)...`);
+                            await aguardarMs(3500);
+                        }
+                        const res = await callWorker({
+                            action: "extrair_questoes_lote_pdf",
+                            textoLote: textoSub,
+                            gabaritoParcial: gabaritoMapa,
+                            modoPdfUnico: ehUnico
+                        }, `extrair_${labelSub}_t${tent}`);
+                        return Array.isArray(res?.questoes) ? res.questoes : [];
+                    } catch (errSub) {
+                        console.warn(`Aviso em ${labelSub} (tentativa ${tent}):`, errSub?.message || errSub);
+                    }
+                }
+                if (pagsSub.length > 1 && depth < 2) {
+                    const meio = Math.ceil(pagsSub.length / 2);
+                    atualizarProgressoImportProva(pctBase, `Dividindo ${labelSub} em partes menores (${questoesPorNumero.size} extraídas)...`);
+                    await aguardarMs(1500);
+                    const parte1 = await extrairComRetryESplit(pagsSub.slice(0, meio), `${labelSub}.1`, pctBase, depth + 1);
+                    await aguardarMs(1200);
+                    const parte2 = await extrairComRetryESplit(pagsSub.slice(meio), `${labelSub}.2`, pctBase, depth + 1);
+                    return [...parte1, ...parte2];
+                }
+                return [];
+            };
 
             for (let l = 0; l < lotesPaginas.length; l++) {
+                if (l > 0) await aguardarMs(1000);
                 const pctLote = 54 + Math.round(((l + 1) / Math.max(1, lotesPaginas.length)) * 38);
                 atualizarProgressoImportProva(
                     pctLote,
                     `Extraindo questões — lote ${l + 1} de ${lotesPaginas.length} (${questoesPorNumero.size} extraídas até agora)...`
                 );
 
-                const resLote = await callWorker({
-                    action: "extrair_questoes_lote_pdf",
-                    textoLote: lotesPaginas[l],
-                    gabaritoParcial: gabaritoMapa,
-                    modoPdfUnico: ehUnico
-                }, `extrair_questoes_lote_${l + 1}`);
-
-                const listaLote = Array.isArray(resLote?.questoes) ? resLote.questoes : [];
+                const listaLote = await extrairComRetryESplit(lotesPaginas[l], `lote ${l + 1}/${lotesPaginas.length}`, pctLote, 0);
                 for (const q of listaLote) {
                     if (!q || !q.enunciado || !Array.isArray(q.alternativas) || q.alternativas.length < 2) continue;
                     const num = Number(q.numero) > 0 ? Number(q.numero) : ++seqFallback;
