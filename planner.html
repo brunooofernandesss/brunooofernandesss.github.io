@@ -14003,8 +14003,8 @@ Os valores existem apenas para cobrir a infraestrutura em nuvem e manter o proje
                     out.push(dy > 20 ? "\n\n" : "\n");
                 } else if (prevEndX !== null && x !== null) {
                     const gap = x - prevEndX;
-                    if (gap > 12) {
-                        out.push(" | ");
+                    if (gap > 22) {
+                        out.push("\t");
                     } else if (gap > 1.2) {
                         out.push(" ");
                     } else if (out.length > 0 && !/[\s\n(\/\-]$/.test(out[out.length - 1]) && !/^[,.;:?)\]]/.test(raw)) {
@@ -14092,9 +14092,24 @@ Os valores existem apenas para cobrir a infraestrutura em nuvem e manter o proje
                     const trecho = textoAcum.join("\n").trim();
                     textoAcum = [];
                     if (!trecho) return;
-                    const htmlTrecho = esc(trecho)
-                        .replace(/\n{2,}/g, "<br><br>")
-                        .replace(/\n/g, "<br>");
+                    const paragrafos = trecho.split(/\n{2,}/).map(p => {
+                        const linhasP = p.split("\n").map(l => l.trim()).filter(Boolean);
+                        let unido = "";
+                        for (let k = 0; k < linhasP.length; k++) {
+                            const ln = linhasP[k];
+                            if (k === 0) {
+                                unido = ln;
+                            } else if (/^(?:[-•*]|\d+[.)]|[IVX]+[.)])\s/.test(ln)) {
+                                unido += "\n" + ln;
+                            } else if (unido.endsWith("-") && /^[a-zà-ÿ]/.test(ln)) {
+                                unido = unido.slice(0, -1) + ln;
+                            } else {
+                                unido += " " + ln;
+                            }
+                        }
+                        return esc(unido).replace(/\n/g, "<br>");
+                    });
+                    const htmlTrecho = paragrafos.join("<br><br>");
                     blocos.push({ tipo: "texto", html: htmlTrecho });
                 };
 
@@ -14288,71 +14303,33 @@ ${altsHtml}
                 }
             }
 
-            // 4. Agrupa páginas do Caderno de Questões em lotes compactos de ~9.500 caracteres (com sobreposição de 1 página para não cortar questão na virada)
+            // 4. Agrupa páginas do Caderno de Questões em lotes equilibrados (~13.500 chars, ~3 páginas/lote, com 1 página de sobreposição)
             const lotesPaginas = [];
             let idxPag = 0;
             while (idxPag < paginasFormatadas.length) {
                 const pagsDoLote = [];
                 let lenAcum = 0;
                 const inicioLote = idxPag;
-                while (idxPag < paginasFormatadas.length && (pagsDoLote.length === 0 || lenAcum + paginasFormatadas[idxPag].texto.length <= 9500)) {
+                while (idxPag < paginasFormatadas.length && (pagsDoLote.length === 0 || lenAcum + paginasFormatadas[idxPag].texto.length <= 13500)) {
                     pagsDoLote.push(paginasFormatadas[idxPag]);
                     lenAcum += paginasFormatadas[idxPag].texto.length + 2;
                     idxPag++;
                 }
                 lotesPaginas.push(pagsDoLote);
-                // Recua 1 página se ainda há mais páginas e o lote teve mais de 1 página (evita cortar questão entre páginas)
-                if (idxPag < paginasFormatadas.length && idxPag - inicioLote > 1) {
+                // Recua 1 página apenas se o lote teve 3+ páginas (evita multiplicar lotes mantendo proteção na virada)
+                if (idxPag < paginasFormatadas.length && idxPag - inicioLote >= 3) {
                     idxPag -= 1;
                 }
             }
 
-            // 5. Extrai questões lote a lote com retry automático e divisão em sublotes caso algum lote estoure limite/timeout
+            // 5. Extrai questões em paralelo controlado (2 lotes simultâneos) com retry rápido e auto-split em caso de falha
             const questoesPorNumero = new Map();
             let seqFallback = 10000;
+            let lotesConcluidos = 0;
             const aguardarMs = (ms) => new Promise(r => setTimeout(r, ms));
 
-            const extrairComRetryESplit = async (pagsSub, labelSub, pctBase, depth = 0) => {
-                const textoSub = pagsSub.map(p => p.texto).join("\n\n");
-                for (let tent = 1; tent <= 2; tent++) {
-                    try {
-                        if (tent > 1) {
-                            atualizarProgressoImportProva(pctBase, `Tentando novamente ${labelSub} (${questoesPorNumero.size} extraídas)...`);
-                            await aguardarMs(3500);
-                        }
-                        const res = await callWorker({
-                            action: "extrair_questoes_lote_pdf",
-                            textoLote: textoSub,
-                            gabaritoParcial: gabaritoMapa,
-                            modoPdfUnico: ehUnico
-                        }, `extrair_${labelSub}_t${tent}`);
-                        return Array.isArray(res?.questoes) ? res.questoes : [];
-                    } catch (errSub) {
-                        console.warn(`Aviso em ${labelSub} (tentativa ${tent}):`, errSub?.message || errSub);
-                    }
-                }
-                if (pagsSub.length > 1 && depth < 2) {
-                    const meio = Math.ceil(pagsSub.length / 2);
-                    atualizarProgressoImportProva(pctBase, `Dividindo ${labelSub} em partes menores (${questoesPorNumero.size} extraídas)...`);
-                    await aguardarMs(1500);
-                    const parte1 = await extrairComRetryESplit(pagsSub.slice(0, meio), `${labelSub}.1`, pctBase, depth + 1);
-                    await aguardarMs(1200);
-                    const parte2 = await extrairComRetryESplit(pagsSub.slice(meio), `${labelSub}.2`, pctBase, depth + 1);
-                    return [...parte1, ...parte2];
-                }
-                return [];
-            };
-
-            for (let l = 0; l < lotesPaginas.length; l++) {
-                if (l > 0) await aguardarMs(1000);
-                const pctLote = 54 + Math.round(((l + 1) / Math.max(1, lotesPaginas.length)) * 38);
-                atualizarProgressoImportProva(
-                    pctLote,
-                    `Extraindo questões — lote ${l + 1} de ${lotesPaginas.length} (${questoesPorNumero.size} extraídas até agora)...`
-                );
-
-                const listaLote = await extrairComRetryESplit(lotesPaginas[l], `lote ${l + 1}/${lotesPaginas.length}`, pctLote, 0);
-                for (const q of listaLote) {
+            const incorporarQuestoes = (lista) => {
+                for (const q of (Array.isArray(lista) ? lista : [])) {
                     if (!q || !q.enunciado || !Array.isArray(q.alternativas) || q.alternativas.length < 2) continue;
                     const num = Number(q.numero) > 0 ? Number(q.numero) : ++seqFallback;
                     const gabOficial = gabaritoMapa[String(num)];
@@ -14373,7 +14350,65 @@ ${altsHtml}
                         questoesPorNumero.set(num, qNorm);
                     }
                 }
-            }
+            };
+
+            const extrairComRetryESplit = async (pagsSub, labelSub, depth = 0) => {
+                const textoSub = pagsSub.map(p => p.texto).join("\n\n");
+                for (let tent = 1; tent <= 2; tent++) {
+                    try {
+                        if (tent > 1) {
+                            const pctAtual = 54 + Math.round((lotesConcluidos / Math.max(1, lotesPaginas.length)) * 38);
+                            atualizarProgressoImportProva(pctAtual, `Tentando novamente ${labelSub} (${questoesPorNumero.size} extraídas)...`);
+                            await aguardarMs(2000);
+                        }
+                        const res = await callWorker({
+                            action: "extrair_questoes_lote_pdf",
+                            textoLote: textoSub,
+                            gabaritoParcial: gabaritoMapa,
+                            modoPdfUnico: ehUnico
+                        }, `extrair_${labelSub}_t${tent}`);
+                        return Array.isArray(res?.questoes) ? res.questoes : [];
+                    } catch (errSub) {
+                        console.warn(`Aviso em ${labelSub} (tentativa ${tent}):`, errSub?.message || errSub);
+                    }
+                }
+                if (pagsSub.length > 1 && depth < 2) {
+                    const meio = Math.ceil(pagsSub.length / 2);
+                    const pctAtual = 54 + Math.round((lotesConcluidos / Math.max(1, lotesPaginas.length)) * 38);
+                    atualizarProgressoImportProva(pctAtual, `Dividindo ${labelSub} em partes menores (${questoesPorNumero.size} extraídas)...`);
+                    await aguardarMs(800);
+                    const parte1 = await extrairComRetryESplit(pagsSub.slice(0, meio), `${labelSub}.1`, depth + 1);
+                    const parte2 = await extrairComRetryESplit(pagsSub.slice(meio), `${labelSub}.2`, depth + 1);
+                    return [...parte1, ...parte2];
+                }
+                return [];
+            };
+
+            let proxIndice = 0;
+            const CONCORRENCIA_LOTES = 2;
+            const rodarTrabalhador = async (workerIdx) => {
+                if (workerIdx > 0) await aguardarMs(400);
+                while (proxIndice < lotesPaginas.length) {
+                    const l = proxIndice++;
+                    const pctIni = 54 + Math.round((lotesConcluidos / Math.max(1, lotesPaginas.length)) * 38);
+                    atualizarProgressoImportProva(
+                        pctIni,
+                        `Extraindo questões — lote ${l + 1} de ${lotesPaginas.length} (${questoesPorNumero.size} extraídas até agora)...`
+                    );
+                    const listaLote = await extrairComRetryESplit(lotesPaginas[l], `lote ${l + 1}/${lotesPaginas.length}`, 0);
+                    incorporarQuestoes(listaLote);
+                    lotesConcluidos++;
+                    const pctFim = 54 + Math.round((lotesConcluidos / Math.max(1, lotesPaginas.length)) * 38);
+                    atualizarProgressoImportProva(
+                        pctFim,
+                        `Processados ${lotesConcluidos} de ${lotesPaginas.length} lotes (${questoesPorNumero.size} questões extraídas)...`
+                    );
+                }
+            };
+
+            await Promise.all(
+                Array.from({ length: Math.min(CONCORRENCIA_LOTES, lotesPaginas.length) }, (_, wi) => rodarTrabalhador(wi))
+            );
 
             const questoesFinais = Array.from(questoesPorNumero.values()).sort((a, b) => a.numero - b.numero);
             if (questoesFinais.length === 0) {
