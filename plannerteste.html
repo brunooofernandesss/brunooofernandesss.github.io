@@ -13155,10 +13155,10 @@ Se quiser conhecer os detalhes ou liberar os recursos avançados de IA, clique n
     }
 
     // =================================================================
-    // 👤 MINHA CONTA, FOTO COMPACTADA E ASSINATURA (MERCADO PAGO)
+    // 👤 MINHA CONTA, FOTO COMPACTADA (CLOUDFLARE R2) E ASSINATURA (MERCADO PAGO)
     // =================================================================
     const CONFIG_PLANO_MERCADO_PAGO = {
-        valorExibicao: "Valor em definição", // Ex: "R$ 14,90 /mes" quando definir
+        valorExibicao: "Valor em definição", // Ex: "R$ 14,90 /mês" quando definir
         checkoutUrl: "" // Cole aqui seu link do Mercado Pago Checkout Pro no futuro
     };
 
@@ -13171,30 +13171,22 @@ Se quiser conhecer os detalhes ou liberar os recursos avançados de IA, clique n
         return (partes[0][0] + partes[partes.length - 1][0]).toUpperCase();
     }
 
-    function aplicarFotoNosAvatares(fotoDataUrl, nomeFallback) {
-        const iniciais = gerarIniciaisNome(nomeFallback);
-        const renderNoElemento = (el) => {
-            if (!el) return;
-            if (fotoDataUrl) {
-                el.innerHTML = `<img src="${fotoDataUrl}" alt="Foto de perfil" style="width:100%;height:100%;object-fit:cover;display:block;border-radius:50%;">`;
-            } else {
-                el.textContent = iniciais;
+    function aplicarFotoEmElementoAvatar(el, fotoUrl, iniciais) {
+        if (!el) return;
+        if (fotoUrl) {
+            const imgExistente = el.querySelector("img[data-avatar-perfil='1']");
+            if (imgExistente && imgExistente.getAttribute("src") === fotoUrl) {
+                return; // Idempotente: não re-renderiza se já está aplicada
             }
-        };
-
-        renderNoElemento(document.getElementById("sidebarUserAvatar"));
-        renderNoElemento(document.getElementById("contaAvatarPreview"));
-
-        // Atualiza também o avatar circular injetado no topo direito pelo padrao_simulado.js
-        const topoAvatar = localizarAvatarTopoPadrao();
-        if (topoAvatar) {
-            topoAvatar.style.overflow = "hidden";
-            topoAvatar.style.padding = "0";
-            renderNoElemento(topoAvatar);
+            el.style.overflow = "hidden";
+            el.style.padding = "0";
+            el.innerHTML = `<img data-avatar-perfil="1" src="${fotoUrl.replace(/"/g, '&quot;')}" alt="Foto de perfil" style="width:100%;height:100%;object-fit:cover;display:block;border-radius:50%;">`;
+        } else {
+            if (!el.querySelector("img[data-avatar-perfil='1']") && (el.textContent || "").trim() === iniciais) {
+                return;
+            }
+            el.textContent = iniciais;
         }
-
-        const btnRem = document.getElementById("btnRemoverFotoPerfil");
-        if (btnRem) btnRem.style.display = fotoDataUrl ? "inline-flex" : "none";
     }
 
     function localizarAvatarTopoPadrao() {
@@ -13206,11 +13198,21 @@ Se quiser conhecer os detalhes ou liberar os recursos avançados de IA, clique n
             const rect = el.getBoundingClientRect();
             if (rect.top > 90 || rect.width < 26 || rect.width > 54 || Math.abs(rect.width - rect.height) > 6) continue;
             const txt = (el.textContent || "").trim().toUpperCase();
-            if (txt === iniciais || el.querySelector("img[alt='Foto de perfil']")) {
+            if (txt === iniciais || el.querySelector("img[data-avatar-perfil='1']")) {
                 return el;
             }
         }
         return null;
+    }
+
+    function aplicarFotoNosAvatares(fotoUrl, nomeFallback) {
+        const iniciais = gerarIniciaisNome(nomeFallback);
+        aplicarFotoEmElementoAvatar(document.getElementById("sidebarUserAvatar"), fotoUrl, iniciais);
+        aplicarFotoEmElementoAvatar(document.getElementById("contaAvatarPreview"), fotoUrl, iniciais);
+        aplicarFotoEmElementoAvatar(localizarAvatarTopoPadrao(), fotoUrl, iniciais);
+
+        const btnRem = document.getElementById("btnRemoverFotoPerfil");
+        if (btnRem) btnRem.style.display = fotoUrl ? "inline-flex" : "none";
     }
 
     function injetarBotaoContaNoMenuTopo() {
@@ -13239,17 +13241,24 @@ Se quiser conhecer os detalhes ou liberar os recursos avançados de IA, clique n
         }
 
         if (window._contaUsuarioDados?.fotoUrl) {
-            aplicarFotoNosAvatares(window._contaUsuarioDados.fotoUrl, window._contaUsuarioDados.nome);
+            aplicarFotoEmElementoAvatar(
+                localizarAvatarTopoPadrao(),
+                window._contaUsuarioDados.fotoUrl,
+                gerarIniciaisNome(window._contaUsuarioDados.nome)
+            );
         }
     }
 
-    // Observa a injeção do menu superior direito pelo padrao_simulado.js
-    const obsMenuTopo = new MutationObserver(() => injetarBotaoContaNoMenuTopo());
-    obsMenuTopo.observe(document.body, { childList: true, subtree: true });
-    setTimeout(injetarBotaoContaNoMenuTopo, 600);
-    setTimeout(injetarBotaoContaNoMenuTopo, 1800);
+    // Sem MutationObserver global (evita qualquer risco de loop); injeta ao carregar e ao clicar no topo direito
+    setTimeout(injetarBotaoContaNoMenuTopo, 700);
+    setTimeout(injetarBotaoContaNoMenuTopo, 2000);
+    document.addEventListener("click", (ev) => {
+        if (ev.clientY <= 110) {
+            setTimeout(injetarBotaoContaNoMenuTopo, 40);
+        }
+    });
 
-    function compactarFotoPerfilQuadrada(file) {
+    function compactarFotoPerfilBlob(file) {
         return new Promise((resolve, reject) => {
             const urlObj = URL.createObjectURL(file);
             const img = new Image();
@@ -13261,21 +13270,15 @@ Se quiser conhecer os detalhes ou liberar os recursos avançados de IA, clique n
                 canvas.height = tamanho;
                 const ctx = canvas.getContext("2d");
 
-                // Recorte central quadrado (aspect-ratio 1:1) sem distorcer o rosto
                 const lado = Math.min(img.naturalWidth, img.naturalHeight);
                 const sx = Math.floor((img.naturalWidth - lado) / 2);
                 const sy = Math.floor((img.naturalHeight - lado) / 2);
                 ctx.drawImage(img, sx, sy, lado, lado, 0, 0, tamanho, tamanho);
 
-                let qualidade = 0.78;
-                let dataUrl = canvas.toDataURL("image/jpeg", qualidade);
-                // Garante peso super leve (< 55 KB) para economizar memória e Firestore
-                while (dataUrl.length > 75000 && qualidade > 0.35) {
-                    qualidade -= 0.1;
-                    dataUrl = canvas.toDataURL("image/jpeg", qualidade);
-                }
-                const kbAprox = Math.round((dataUrl.length * 0.75) / 1024);
-                resolve({ dataUrl, kbAprox });
+                canvas.toBlob((blob) => {
+                    if (!blob) return reject(new Error("Falha ao compactar imagem."));
+                    resolve(blob);
+                }, "image/jpeg", 0.78);
             };
             img.onerror = () => {
                 URL.revokeObjectURL(urlObj);
@@ -13291,20 +13294,36 @@ Se quiser conhecer os detalhes ou liberar os recursos avançados de IA, clique n
             const file = ev.target.files?.[0];
             if (!file || !currentUID) return;
             const statusEl = document.getElementById("statusUploadFotoPerfil");
-            if (statusEl) statusEl.textContent = "Compactando e salvando...";
+            if (statusEl) statusEl.textContent = "Compactando e enviando para o Cloudflare R2...";
             try {
-                const { dataUrl, kbAprox } = await compactarFotoPerfilQuadrada(file);
+                const blobCompactado = await compactarFotoPerfilBlob(file);
+                const token = await auth.currentUser.getIdToken();
+                const formData = new FormData();
+                formData.append("file", blobCompactado, "profile.jpg");
+
+                const res = await fetch(WORKER_URL + "upload-avatar", {
+                    method: "POST",
+                    headers: { "x-firebase-token": token },
+                    body: formData
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.url) {
+                    throw new Error(data.error || `Erro HTTP ${res.status}`);
+                }
+
                 await setDoc(doc(db, "planners", currentUID, "perfil", "dados"), {
-                    fotoDataUrl: dataUrl,
+                    fotoUrl: data.url,
+                    fotoDataUrl: "",
                     atualizadoEm: serverTimestamp()
                 }, { merge: true });
 
-                if (window._contaUsuarioDados) window._contaUsuarioDados.fotoUrl = dataUrl;
-                aplicarFotoNosAvatares(dataUrl, window._contaUsuarioDados?.nome || "");
-                if (statusEl) statusEl.textContent = `Foto salva (${kbAprox} KB)`;
+                if (window._contaUsuarioDados) window._contaUsuarioDados.fotoUrl = data.url;
+                aplicarFotoNosAvatares(data.url, window._contaUsuarioDados?.nome || "");
+                const kbAprox = Math.max(1, Math.round((data.bytes || blobCompactado.size) / 1024));
+                if (statusEl) statusEl.textContent = `Foto salva no R2 (${kbAprox} KB)`;
             } catch (err) {
                 console.error("Erro ao salvar foto de perfil:", err);
-                if (statusEl) statusEl.textContent = "Erro ao salvar foto.";
+                if (statusEl) statusEl.textContent = "Erro: " + (err?.message || "não foi possível enviar.");
             } finally {
                 ev.target.value = "";
             }
@@ -13314,12 +13333,20 @@ Se quiser conhecer os detalhes ou liberar os recursos avançados de IA, clique n
     window.removerFotoPerfilUsuario = async () => {
         if (!currentUID) return;
         const statusEl = document.getElementById("statusUploadFotoPerfil");
-        if (statusEl) statusEl.textContent = "Removendo...";
+        if (statusEl) statusEl.textContent = "Removendo do Cloudflare R2...";
         try {
+            const token = await auth.currentUser.getIdToken();
+            await fetch(WORKER_URL + "delete-avatar", {
+                method: "POST",
+                headers: { "x-firebase-token": token }
+            }).catch(() => {});
+
             await setDoc(doc(db, "planners", currentUID, "perfil", "dados"), {
+                fotoUrl: "",
                 fotoDataUrl: "",
                 atualizadoEm: serverTimestamp()
             }, { merge: true });
+
             if (window._contaUsuarioDados) window._contaUsuarioDados.fotoUrl = "";
             aplicarFotoNosAvatares("", window._contaUsuarioDados?.nome || "");
             if (statusEl) statusEl.textContent = "Foto removida.";
@@ -13335,12 +13362,16 @@ Se quiser conhecer os detalhes ou liberar os recursos avançados de IA, clique n
         aplicarFotoNosAvatares("", dados.nome);
         try {
             const snap = await getDoc(doc(db, "planners", currentUID, "perfil", "dados"));
-            if (snap.exists() && snap.data().fotoDataUrl) {
-                dados.fotoUrl = snap.data().fotoDataUrl;
-                aplicarFotoNosAvatares(dados.fotoUrl, dados.nome);
+            if (snap.exists()) {
+                const d = snap.data();
+                const urlSalva = d.fotoUrl || d.fotoDataUrl || "";
+                if (urlSalva) {
+                    dados.fotoUrl = urlSalva;
+                    aplicarFotoNosAvatares(urlSalva, dados.nome);
+                }
             }
         } catch (_) {}
-        injetarBotaoContaNoMenuTopo();
+        setTimeout(injetarBotaoContaNoMenuTopo, 500);
     };
 
     window.alternarAbaContaUsuario = (aba) => {
@@ -13391,7 +13422,7 @@ Se quiser conhecer os detalhes ou liberar os recursos avançados de IA, clique n
         const aviso = document.getElementById("avisoCheckoutMercadoPago");
         if (aviso) {
             aviso.style.display = "block";
-            aviso.innerHTML = `<strong>Integração Mercado Pago em preparação.</strong> A opcao selecionada (<strong>${metodoNome}</strong>) será liberada assim que os valores forem definidos. O pagamento será processado diretamente pelo ambiente seguro do Mercado Pago.`;
+            aviso.innerHTML = `<strong>Integração Mercado Pago em preparação.</strong> A opção selecionada (<strong>${metodoNome}</strong>) será liberada assim que os valores forem definidos. O pagamento será processado diretamente pelo ambiente seguro do Mercado Pago.`;
         }
     };
 
