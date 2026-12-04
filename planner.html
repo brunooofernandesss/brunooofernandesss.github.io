@@ -12722,7 +12722,7 @@ Os valores existem apenas para cobrir a infraestrutura em nuvem e manter o proje
         } catch (e) {
             document.getElementById(loadingId)?.remove();
             console.error("Erro no chat do assistente.");
-            adicionarBalaoGemma("model", "⚠️ Não foi possível responder agora. Tente novamente em instantes.");
+            adicionarBalaoGemma("model", (e && e.message && e.message.length < 180) ? e.message : "Não foi possível responder agora. Tente novamente em instantes.");
         } finally {
             gemmaEnviando = false;
         }
